@@ -22,6 +22,7 @@ from yihe_api.product_categories.seed import FIXTURE_SCHEMAS, GROUPS
 from yihe_api.products.seed import ITEMS, reset_products, seed_products
 from yihe_api.rbac.bootstrap import seed_roles
 from yihe_api.rbac.models import Role, RolePermission, UserRole
+from yihe_api.warehouses.seed import WAREHOUSES, reset_warehouses, seed_warehouses
 
 SEED_NAMESPACE = UUID("7f399f4b-4cc5-4d89-acc0-29d130b9e8d8")
 EPOCH = datetime(2026, 1, 15, tzinfo=UTC)
@@ -257,9 +258,11 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
     db.flush()
     category_count = seed_categories(db, company.id)
     seed_products(db, company.id, ACTOR_ID)
+    seed_warehouses(db, company.id, ACTOR_ID, seed_id)
     return {
         "supplier_profile": len(SUPPLIERS),
         "product_category": category_count,
+        "warehouse": len(WAREHOUSES),
         "product_brand": 1,
         "product_unit": 1,
         "product_spu": len(ITEMS),
@@ -330,6 +333,7 @@ def seed_reset(db: Session) -> bool:
     if any(not row.is_system or row.created_by != ACTOR_ID for row in roles):
         raise ValueError("Reset cannot remove non-seed roles")
     reset_products(db, company.id, ACTOR_ID)
+    reset_warehouses(db, company.id, ACTOR_ID, seed_id)
     categories = list(
         db.scalars(
             select(ProductCategory)

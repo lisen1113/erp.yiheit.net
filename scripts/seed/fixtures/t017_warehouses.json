@@ -1,0 +1,32 @@
+[
+  {
+    "warehouse_no": "WH-SH-NORMAL",
+    "name": "上海主仓",
+    "warehouse_type": "normal",
+    "source_fixture_id": "W01"
+  },
+  {
+    "warehouse_no": "WH-SH-INSPECTION",
+    "name": "上海待检仓",
+    "warehouse_type": "inspection",
+    "source_fixture_id": null
+  },
+  {
+    "warehouse_no": "WH-SH-DEFECTIVE",
+    "name": "上海不良仓",
+    "warehouse_type": "defective",
+    "source_fixture_id": null
+  },
+  {
+    "warehouse_no": "WH-SH-AFTERSALES",
+    "name": "上海售后仓",
+    "warehouse_type": "after_sales",
+    "source_fixture_id": null
+  },
+  {
+    "warehouse_no": "WH-TRANSIT",
+    "name": "在途虚拟仓",
+    "warehouse_type": "transit",
+    "source_fixture_id": null
+  }
+]

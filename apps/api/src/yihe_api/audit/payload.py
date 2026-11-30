@@ -40,6 +40,12 @@ class Field(StrEnum):
     SPU_COUNT = "spu_count"
     SKU_COUNT = "sku_count"
     IMPORT_RESULT = "import_result"
+    WAREHOUSE_CODE = "warehouse_code"
+    WAREHOUSE_TYPE = "warehouse_type"
+    WAREHOUSE_RECEIPT = "allow_receipt"
+    WAREHOUSE_ISSUE = "allow_issue"
+    WAREHOUSE_ADJUSTMENT = "allow_adjustment"
+    WAREHOUSE_VIRTUAL = "is_virtual"
     KEY_HASH = "idempotency_key_hash"
     REQUEST_HASH = "idempotency_request_hash"
     IDEMPOTENCY_STATUS = "idempotency_status"
@@ -66,6 +72,14 @@ class Field(StrEnum):
 BOOL_FIELDS = frozenset(
     {Field.ACTIVE, Field.REQUIRES_MFA, Field.PASSWORD_CHANGED, Field.BANK_ACCOUNT_CHANGED}
 )
+BOOL_FIELDS |= frozenset(
+    {
+        Field.WAREHOUSE_RECEIPT,
+        Field.WAREHOUSE_ISSUE,
+        Field.WAREHOUSE_ADJUSTMENT,
+        Field.WAREHOUSE_VIRTUAL,
+    }
+)
 UUID_FIELDS = frozenset(
     {
         Field.ROLE_ID,
@@ -78,6 +92,9 @@ UUID_FIELDS = frozenset(
 )
 SET_FIELDS = frozenset({Field.ADDED, Field.REMOVED})
 ENUM_FIELDS = {
+    Field.WAREHOUSE_TYPE: frozenset(
+        {"normal", "inspection", "defective", "after_sales", "transit"}
+    ),
     Field.IMPORT_RESULT: frozenset(
         {"PREVIEWED", "SUBMITTED", "APPROVED", "REJECTED", "COMMITTED", "FAILED"}
     ),
@@ -103,6 +120,8 @@ def permission_codes(values: Iterable[str]) -> list[str]:
 
 
 def validate(field: Field, value: object) -> AuditValue:
+    if field == Field.WAREHOUSE_CODE and isinstance(value, str) and 0 < len(value) <= 32:
+        return value
     if field in {Field.KEY_HASH, Field.REQUEST_HASH, Field.PREVIEW_HASH} and isinstance(value, str):
         if re.fullmatch(r"[0-9a-f]{64}", value):
             return value

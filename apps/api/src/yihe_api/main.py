@@ -21,6 +21,7 @@ from yihe_api.rbac.router import router as rbac_router
 from yihe_api.readiness import router as readiness_router
 from yihe_api.request_logs import configure_api_logging
 from yihe_api.request_middleware import RequestTraceMiddleware
+from yihe_api.warehouses.router import router as warehouses_router
 
 configure_api_logging()
 app = FastAPI(title="上海以和 ERP API", version="0.1.0", responses=ERROR_RESPONSES)
@@ -70,3 +71,5 @@ app.include_router(product_categories_router, prefix="/api/v1")
 
 app.include_router(products_router, prefix="/api/v1")
 app.include_router(product_import_router, prefix="/api/v1")
+
+app.include_router(warehouses_router, prefix="/api/v1")
