@@ -3,6 +3,7 @@ from sqlalchemy.pool import NullPool
 from yihe_api.audit import models as audit_models
 from yihe_api.auth import models as auth_models
 from yihe_api.bank_accounts.models import BankAccountChangeRequest, CompanyBankAccount
+from yihe_api.company_profile.models import CompanyProfileChange
 from yihe_api.db.models import Base
 from yihe_api.db.session import DatabaseSettings, make_engine
 from yihe_api.files import models as file_models
@@ -23,6 +24,7 @@ assert BusinessPartner.metadata is CustomerProfile.metadata is SupplierProfile.m
 assert SupplierProfile.metadata is ProductCategory.metadata is ProductSKU.metadata is Base.metadata
 assert file_models.FileAsset.metadata is Warehouse.metadata is Base.metadata
 assert BankAccountChangeRequest.metadata is CompanyBankAccount.metadata is Base.metadata
+assert CompanyProfileChange.metadata is Base.metadata
 settings = DatabaseSettings.from_environment()
 
 if context.is_offline_mode():

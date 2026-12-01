@@ -45,6 +45,22 @@ class Field(StrEnum):
     BANK_OPENING_BALANCE = "opening_balance"
     BANK_OPENING_DATE = "opening_balance_date"
     BANK_AS_OF_DATE = "as_of_date"
+    PROFILE_LEGAL_NAME_CN = "legal_name_cn"
+    PROFILE_LEGAL_NAME_EN = "legal_name_en"
+    PROFILE_SHORT_NAME_CN = "short_name_cn"
+    PROFILE_SHORT_NAME_EN = "short_name_en"
+    PROFILE_TAX_NO = "tax_no"
+    PROFILE_UNIFIED_SOCIAL_CREDIT_CODE = "unified_social_credit_code"
+    PROFILE_REGISTERED_ADDRESS_CN = "registered_address_cn"
+    PROFILE_REGISTERED_ADDRESS_EN = "registered_address_en"
+    PROFILE_OFFICE_ADDRESS_CN = "office_address_cn"
+    PROFILE_OFFICE_ADDRESS_EN = "office_address_en"
+    PROFILE_RECEIPT_ADDRESS = "receipt_address"
+    PROFILE_SHIPPING_ADDRESS = "shipping_address"
+    PROFILE_POSTAL_CODE = "postal_code"
+    PROFILE_TELEPHONE = "telephone"
+    PROFILE_WEBSITE = "website"
+    PROFILE_REASON_SHA256 = "profile_reason_sha256"
     WAREHOUSE_CODE = "warehouse_code"
     WAREHOUSE_TYPE = "warehouse_type"
     WAREHOUSE_RECEIPT = "allow_receipt"
@@ -144,6 +160,11 @@ def validate(field: Field, value: object) -> AuditValue:
         and isinstance(value, str)
         and re.fullmatch(r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?", value)
     ):
+        return value
+    if field == Field.PROFILE_REASON_SHA256 and isinstance(value, str):
+        if re.fullmatch(r"[0-9a-f]{64}", value):
+            return value
+    elif field.name.startswith("PROFILE_") and isinstance(value, str) and len(value) <= 500:
         return value
     if field == Field.WAREHOUSE_CODE and isinstance(value, str) and 0 < len(value) <= 32:
         return value
