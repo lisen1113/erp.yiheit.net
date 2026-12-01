@@ -104,8 +104,12 @@ def test_auditor_business_receipt_and_read_only(profile_env, monkeypatch):
     number = protect_number("TEST-ACCOUNT-1234", company, bank_id)
     with session_factory().begin() as db:
         auditor, _, audit_headers = create_user(db, company, verified=False)
-        role = seed_roles(db, company, actor)["AUDITOR"]
-        db.add(UserRole(company_id=company, user_id=auditor.id, role_id=role.id, assigned_by=actor))
+        role = seed_roles(db, company, auditor.id)["AUDITOR"]
+        db.add(
+            UserRole(
+                company_id=company, user_id=auditor.id, role_id=role.id, assigned_by=auditor.id
+            )
+        )
         profile = db.get_one(Company, company)
         profile.legal_name_cn = "合成测试公司"
         profile.tax_no = "SYNTHETIC-T019"
