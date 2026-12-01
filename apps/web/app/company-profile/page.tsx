@@ -125,7 +125,7 @@ export default function CompanyProfile() {
         key={typeof editor === "object" ? editor.change.id + editor.action : editor}>
         <Form layout="vertical" onFinish={submit} initialValues={Object.fromEntries(Object.keys(editFields)
           .map(key => [key, profile[key as Field] ?? ""]))}>
-          {Object.entries(editFields).map(([key, label]) => <Form.Item key={key} name={key} label={label}><Input /></Form.Item>)}
+          {Object.entries(editFields).map(([key, label]) => <Form.Item key={key} name={key} label={String(label)}><Input /></Form.Item>)}
           {(editor === "controlled" || (typeof editor === "object" && editor.action === "reject")) &&
             <Form.Item name="reason" label="原因" rules={[{required: true}]}><Input.TextArea maxLength={500} /></Form.Item>}
           <Space><Button type="primary" htmlType="submit" loading={saving}>确认</Button>
