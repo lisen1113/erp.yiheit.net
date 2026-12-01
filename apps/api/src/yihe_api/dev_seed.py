@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.auth.models import Employee, User
 from yihe_api.auth.security import PASSWORD_HASHER, valid_new_password
+from yihe_api.bank_accounts.seed import reset_bank_accounts, seed_bank_accounts
 from yihe_api.db.models import Company
 from yihe_api.db.session import DatabaseSettings
 from yihe_api.master_data.customer_models import CustomerProfile
@@ -259,10 +260,12 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
     category_count = seed_categories(db, company.id)
     seed_products(db, company.id, ACTOR_ID)
     seed_warehouses(db, company.id, ACTOR_ID, seed_id)
+    bank_count = seed_bank_accounts(db, company.id, ACTOR_ID, seed_id)
     return {
         "supplier_profile": len(SUPPLIERS),
         "product_category": category_count,
         "warehouse": len(WAREHOUSES),
+        "company_bank_account": bank_count,
         "product_brand": 1,
         "product_unit": 1,
         "product_spu": len(ITEMS),
@@ -334,6 +337,7 @@ def seed_reset(db: Session) -> bool:
         raise ValueError("Reset cannot remove non-seed roles")
     reset_products(db, company.id, ACTOR_ID)
     reset_warehouses(db, company.id, ACTOR_ID, seed_id)
+    reset_bank_accounts(db, company.id, ACTOR_ID, seed_id)
     categories = list(
         db.scalars(
             select(ProductCategory)

@@ -1571,6 +1571,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company-bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["listCompanyBankAccounts"];
+        put?: never;
+        /** Create */
+        post: operations["createCompanyBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["companyBankAccountOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["getCompanyBankAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch */
+        patch: operations["updateCompanyBankAccount"];
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/full-account-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reveal */
+        get: operations["revealCompanyBankAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lifecycle */
+        post: operations["disableCompanyBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lifecycle */
+        post: operations["enableCompanyBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/set-default-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Default */
+        post: operations["setDefaultPaymentBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/set-default-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Default */
+        post: operations["setDefaultReceiptBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Changes */
+        get: operations["listCompanyBankAccountChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/request-opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Change */
+        post: operations["requestBankAccountOpening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/request-number-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Change */
+        post: operations["requestBankAccountNumberChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/change-requests/{change_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["rejectBankAccountChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/company-bank-accounts/{id}/change-requests/{change_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["approveBankAccountChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/warehouses": {
         parameters: {
             query?: never;
@@ -1674,6 +1897,102 @@ export interface components {
             access_token: string;
             /** Expires In */
             expires_in: number;
+        };
+        /** AccountCreate */
+        AccountCreate: {
+            /** Account Code */
+            account_code: string;
+            /** Account Name */
+            account_name: string;
+            /** Bank Name */
+            bank_name: string;
+            /** Bank Branch */
+            bank_branch?: string | null;
+            /**
+             * Bank Account No
+             * Format: password
+             */
+            bank_account_no: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Currency Code
+             * @default CNY
+             * @constant
+             */
+            currency_code: "CNY";
+            /**
+             * Account Type
+             * @enum {string}
+             */
+            account_type: "BASIC" | "GENERAL" | "OTHER";
+        };
+        /** AccountOption */
+        AccountOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Bank Name */
+            bank_name: string;
+            /** Masked Account No */
+            masked_account_no: string;
+            /** Currency Code */
+            currency_code: string;
+        };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Version No */
+            version_no: number;
+            /** Account Name */
+            account_name?: string | null;
+            /** Bank Name */
+            bank_name?: string | null;
+            /** Bank Branch */
+            bank_branch?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** AccountView */
+        AccountView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Bank Name */
+            bank_name: string;
+            /** Masked Account No */
+            masked_account_no: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Account Code */
+            account_code: string;
+            /** Account Name */
+            account_name: string;
+            /** Account Type */
+            account_type: string;
+            /** Bank Branch */
+            bank_branch: string | null;
+            /** Description */
+            description: string | null;
+            /** Opening Balance */
+            opening_balance: string;
+            /** Opening Balance Date */
+            opening_balance_date: string | null;
+            /** Is Default Receipt */
+            is_default_receipt: boolean;
+            /** Is Default Payment */
+            is_default_payment: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Version No */
+            version_no: number;
         };
         /** AssignmentView */
         AssignmentView: {
@@ -1852,6 +2171,44 @@ export interface components {
             challenge: string;
             /** Code */
             code: string;
+        };
+        /** ChangeView */
+        ChangeView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Request Type */
+            request_type: string;
+            /** Status */
+            status: string;
+            /** Account Version */
+            account_version: number;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Approved By */
+            approved_by: string | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Rejected By */
+            rejected_by: string | null;
+            /** Rejected At */
+            rejected_at: string | null;
+            /** Amount */
+            amount: string | null;
+            /** As Of Date */
+            as_of_date: string | null;
+            /** Version No */
+            version_no: number;
         };
         /** CommitFile */
         CommitFile: {
@@ -2131,11 +2488,18 @@ export interface components {
             /** Mfa Required For */
             mfa_required_for: string[];
         };
+        /** Enable */
+        Enable: {
+            /** Version No */
+            version_no: number;
+            /** Confirm Zero As Of */
+            confirm_zero_as_of?: string | null;
+        };
         /**
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "CONFLICT" | "BUSINESS_PARTNER_TAX_NO_CONFLICT" | "CUSTOMER_IMPORT_PARTNER_MISMATCH" | "SUPPLIER_NO_CONFLICT" | "SUPPLIER_UNAVAILABLE" | "SUPPLIER_IMPORT_PARTNER_MISMATCH" | "PRODUCT_CATEGORY_CODE_CONFLICT" | "PRODUCT_CATEGORY_NAME_CONFLICT" | "PRODUCT_CATEGORY_CYCLE" | "PRODUCT_CATEGORY_DISABLED" | "PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN" | "PRODUCT_CATEGORY_SCHEMA_INVALID" | "PRODUCT_IMPORT_SNAPSHOT_STALE" | "PRODUCT_CODE_CONFLICT" | "PRODUCT_CATEGORY_NOT_TRADABLE" | "PRODUCT_ATTRIBUTES_INVALID" | "PRODUCT_UNIT_REQUIRED" | "PRODUCT_TRACKING_MODE_LOCKED" | "WAREHOUSE_CODE_CONFLICT" | "WAREHOUSE_OPERATION_NOT_ALLOWED" | "WAREHOUSE_DISABLE_BLOCKED" | "WAREHOUSE_CAPABILITY_INVALID" | "CUSTOMER_NO_CONFLICT" | "CUSTOMER_UNAVAILABLE" | "VERSION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_IN_PROGRESS" | "IDEMPOTENCY_REPLAY_FAILED" | "IDEMPOTENCY_RETRYABLE" | "VALIDATION_ERROR" | "INTERNAL_ERROR" | "HTTP_ERROR" | "FILE_INVALID" | "FILE_NOT_AVAILABLE" | "FILE_STORAGE_UNAVAILABLE" | "SELF_ESCALATION_DENIED" | "AUDIT_WRITE_FAILED" | "AUDIT_ACCESS_DENIED" | "AUDIT_EVENT_INVALID" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_MFA" | "AUTH_ORIGIN_REJECTED" | "AUTH_REFRESH_REUSED" | "AUTH_PASSWORD_POLICY" | "MFA_REQUIRED" | "DATA_SCOPE_UNAVAILABLE" | "SEPARATION_OF_DUTIES";
+        ErrorCode: "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "CONFLICT" | "BUSINESS_PARTNER_TAX_NO_CONFLICT" | "CUSTOMER_IMPORT_PARTNER_MISMATCH" | "SUPPLIER_NO_CONFLICT" | "SUPPLIER_UNAVAILABLE" | "SUPPLIER_IMPORT_PARTNER_MISMATCH" | "PRODUCT_CATEGORY_CODE_CONFLICT" | "PRODUCT_CATEGORY_NAME_CONFLICT" | "PRODUCT_CATEGORY_CYCLE" | "PRODUCT_CATEGORY_DISABLED" | "PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN" | "PRODUCT_CATEGORY_SCHEMA_INVALID" | "PRODUCT_IMPORT_SNAPSHOT_STALE" | "PRODUCT_CODE_CONFLICT" | "PRODUCT_CATEGORY_NOT_TRADABLE" | "PRODUCT_ATTRIBUTES_INVALID" | "PRODUCT_UNIT_REQUIRED" | "PRODUCT_TRACKING_MODE_LOCKED" | "COMPANY_BANK_ACCOUNT_CONFLICT" | "BANK_ACCOUNT_OPENING_LOCKED" | "BANK_ACCOUNT_NUMBER_LOCKED" | "BANK_ACCOUNT_INACTIVE" | "BANK_ACCOUNT_DISABLE_BLOCKED" | "WAREHOUSE_CODE_CONFLICT" | "WAREHOUSE_OPERATION_NOT_ALLOWED" | "WAREHOUSE_DISABLE_BLOCKED" | "WAREHOUSE_CAPABILITY_INVALID" | "CUSTOMER_NO_CONFLICT" | "CUSTOMER_UNAVAILABLE" | "VERSION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_IN_PROGRESS" | "IDEMPOTENCY_REPLAY_FAILED" | "IDEMPOTENCY_RETRYABLE" | "VALIDATION_ERROR" | "INTERNAL_ERROR" | "HTTP_ERROR" | "FILE_INVALID" | "FILE_NOT_AVAILABLE" | "FILE_STORAGE_UNAVAILABLE" | "SELF_ESCALATION_DENIED" | "AUDIT_WRITE_FAILED" | "AUDIT_ACCESS_DENIED" | "AUDIT_EVENT_INVALID" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_MFA" | "AUTH_ORIGIN_REJECTED" | "AUTH_REFRESH_REUSED" | "AUTH_PASSWORD_POLICY" | "MFA_REQUIRED" | "DATA_SCOPE_UNAVAILABLE" | "SEPARATION_OF_DUTIES";
         /** ErrorResponse */
         ErrorResponse: {
             code: components["schemas"]["ErrorCode"];
@@ -2178,6 +2542,11 @@ export interface components {
             status: components["schemas"]["State"];
             /** Version No */
             version_no: number;
+        };
+        /** FullNumber */
+        FullNumber: {
+            /** Bank Account No */
+            bank_account_no: string;
         };
         /** HealthResponse */
         HealthResponse: {
@@ -2283,6 +2652,32 @@ export interface components {
             version_no: number;
             /** Parent Id */
             parent_id: string | null;
+        };
+        /** NumberRequest */
+        NumberRequest: {
+            /** Version No */
+            version_no: number;
+            /**
+             * Bank Account No
+             * Format: password
+             */
+            bank_account_no: string;
+            /** Reason */
+            reason: string;
+        };
+        /** OpeningRequest */
+        OpeningRequest: {
+            /** Version No */
+            version_no: number;
+            /** Amount */
+            amount: string;
+            /**
+             * As Of Date
+             * Format: date
+             */
+            as_of_date: string;
+            /** Reason */
+            reason: string;
         };
         /** Page */
         Page: {
@@ -2607,17 +3002,6 @@ export interface components {
             resource_type: string;
             /** Status */
             status: string;
-        };
-        /** Reject */
-        Reject: {
-            /** Version No */
-            version_no: number;
-            /** Preview Hash */
-            preview_hash: string;
-            /** Source File Sha256 */
-            source_file_sha256: string;
-            /** Reason */
-            reason: string;
         };
         /** RoleAssignment */
         RoleAssignment: {
@@ -3451,6 +3835,24 @@ export interface components {
             /** Version No */
             version_no: number;
         };
+        /** Reject */
+        yihe_api__bank_accounts__router__Reject: {
+            /** Version No */
+            version_no: number;
+            /** Reason */
+            reason: string;
+        };
+        /** Reject */
+        yihe_api__products__imports__Reject: {
+            /** Version No */
+            version_no: number;
+            /** Preview Hash */
+            preview_hash: string;
+            /** Source File Sha256 */
+            source_file_sha256: string;
+            /** Reason */
+            reason: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3537,7 +3939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -3660,7 +4062,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -3779,7 +4181,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -3896,7 +4298,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4013,7 +4415,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4132,7 +4534,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4253,7 +4655,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4376,7 +4778,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4499,7 +4901,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4620,7 +5022,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4742,7 +5144,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4865,7 +5267,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -4986,7 +5388,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5111,7 +5513,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5236,7 +5638,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5358,7 +5760,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5480,7 +5882,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5603,7 +6005,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5728,7 +6130,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5850,7 +6252,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -5975,7 +6377,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6094,7 +6496,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6215,7 +6617,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6350,7 +6752,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6471,7 +6873,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6594,7 +6996,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6719,7 +7121,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6840,7 +7242,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -6961,7 +7363,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7088,7 +7490,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7215,7 +7617,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7336,7 +7738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7460,7 +7862,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7579,7 +7981,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7704,7 +8106,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7831,7 +8233,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -7958,7 +8360,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8078,7 +8480,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8205,7 +8607,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8330,7 +8732,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8453,7 +8855,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8580,7 +8982,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8707,7 +9109,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8834,7 +9236,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -8953,7 +9355,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9078,7 +9480,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9207,7 +9609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9332,7 +9734,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9453,7 +9855,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9576,7 +9978,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9703,7 +10105,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9830,7 +10232,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -9957,7 +10359,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10076,7 +10478,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10201,7 +10603,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10331,7 +10733,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10456,7 +10858,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10577,7 +10979,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10700,7 +11102,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10827,7 +11229,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -10954,7 +11356,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11081,7 +11483,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11209,7 +11611,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11334,7 +11736,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11457,7 +11859,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11578,7 +11980,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11705,7 +12107,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11828,7 +12230,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -11957,7 +12359,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12084,7 +12486,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12211,7 +12613,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12338,7 +12740,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12459,7 +12861,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12582,7 +12984,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12707,7 +13109,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12831,7 +13233,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -12956,7 +13358,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13080,7 +13482,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13205,7 +13607,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13329,7 +13731,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13454,7 +13856,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13578,7 +13980,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13703,7 +14105,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13830,7 +14232,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -13957,7 +14359,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14080,7 +14482,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14207,7 +14609,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14330,7 +14732,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14457,7 +14859,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14584,7 +14986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14711,7 +15113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14838,7 +15240,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -14965,7 +15367,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15092,7 +15494,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15215,7 +15617,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15342,7 +15744,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15469,7 +15871,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15590,7 +15992,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15715,7 +16117,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15842,7 +16244,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -15969,7 +16371,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16094,7 +16496,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16217,7 +16619,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16340,7 +16742,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16461,7 +16863,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16584,7 +16986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16705,7 +17107,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16832,7 +17234,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -16959,7 +17361,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17018,7 +17420,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Reject"];
+                "application/json": components["schemas"]["yihe_api__products__imports__Reject"];
             };
         };
         responses: {
@@ -17086,7 +17488,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17213,7 +17615,1883 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listCompanyBankAccounts: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"][];
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createCompanyBankAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    companyBankAccountOptions: {
+        parameters: {
+            query: {
+                purpose: "receipt" | "payment";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOption"][];
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCompanyBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateCompanyBankAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revealCompanyBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullNumber"];
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    disableCompanyBankAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Enable"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enableCompanyBankAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Enable"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setDefaultPaymentBankAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Version"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setDefaultReceiptBankAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Version"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listCompanyBankAccountChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeView"][];
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    requestBankAccountOpening: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberRequest"] | components["schemas"]["OpeningRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    requestBankAccountNumberChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberRequest"] | components["schemas"]["OpeningRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rejectBankAccountChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approveBankAccountChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17341,7 +19619,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17466,7 +19744,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17587,7 +19865,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17708,7 +19986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17835,7 +20113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -17962,7 +20240,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */
@@ -18089,7 +20367,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 操作与当前状态冲突，请刷新后重试。 */
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
             409: {
                 headers: {
                     /** @description 请求追踪 ID */

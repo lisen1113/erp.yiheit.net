@@ -11,6 +11,7 @@ from yihe_api.auth.security import PASSWORD_HASHER, valid_new_password
 from yihe_api.db.models import Company
 from yihe_api.rbac.models import Permission, Role, RolePermission, UserRole
 from yihe_api.rbac.policy import (
+    BANK_ACCOUNT_GRANTS,
     CATEGORY_GRANTS,
     CUSTOMER_GRANTS,
     HIGH_PERMISSIONS,
@@ -66,6 +67,7 @@ def seed_roles(db: Session, company_id: UUID, actor_id: UUID) -> dict[str, Role]
                 | CATEGORY_GRANTS.get(code, set())
                 | PRODUCT_GRANTS.get(code, set())
                 | WAREHOUSE_GRANTS.get(code, set())
+                | BANK_ACCOUNT_GRANTS.get(code, set())
             )
         )
         roles[code] = role

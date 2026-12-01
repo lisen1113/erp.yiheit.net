@@ -132,7 +132,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -325,7 +325,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -508,7 +508,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -684,7 +684,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -860,7 +860,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -1043,7 +1043,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -1229,7 +1229,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -1422,7 +1422,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -1615,7 +1615,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -1801,7 +1801,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -2013,7 +2013,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -2204,7 +2204,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -2399,7 +2399,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -2602,7 +2602,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -2807,7 +2807,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -3015,7 +3015,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -3227,7 +3227,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -3418,7 +3418,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -3623,7 +3623,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -3835,7 +3835,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -4040,7 +4040,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -4223,7 +4223,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -4414,7 +4414,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -4849,7 +4849,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -5044,7 +5044,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -5273,7 +5273,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -5484,7 +5484,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -5679,7 +5679,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -5874,7 +5874,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -6095,7 +6095,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -6316,7 +6316,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -6511,7 +6511,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -6714,7 +6714,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -6901,7 +6901,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -7110,7 +7110,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -7331,7 +7331,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -7552,7 +7552,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -7734,7 +7734,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -8020,7 +8020,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -8222,7 +8222,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -8427,7 +8427,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -8639,7 +8639,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -8853,7 +8853,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -9067,7 +9067,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -9258,7 +9258,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -9462,7 +9462,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -9774,7 +9774,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -9976,7 +9976,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -10176,7 +10176,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -10381,7 +10381,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -10593,7 +10593,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -10807,7 +10807,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -11021,7 +11021,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -11212,7 +11212,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -11416,7 +11416,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -11750,7 +11750,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -11952,7 +11952,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -12152,7 +12152,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -12357,7 +12357,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -12569,7 +12569,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -12783,7 +12783,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -12997,7 +12997,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -13300,7 +13300,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -13500,7 +13500,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -13693,7 +13693,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -13888,7 +13888,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -14098,7 +14098,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -14295,7 +14295,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -14506,7 +14506,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -14718,7 +14718,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -14930,7 +14930,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -15142,7 +15142,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -15338,7 +15338,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -15531,7 +15531,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -15733,7 +15733,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -15943,7 +15943,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -16143,7 +16143,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -16353,7 +16353,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -16553,7 +16553,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -16763,7 +16763,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -16963,7 +16963,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -17173,7 +17173,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -17373,7 +17373,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -17585,7 +17585,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -17797,7 +17797,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -17994,7 +17994,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -18204,7 +18204,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -18401,7 +18401,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -18611,7 +18611,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -18823,7 +18823,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -19035,7 +19035,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -19247,7 +19247,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -19459,7 +19459,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -19671,7 +19671,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -19883,7 +19883,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -20081,7 +20081,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -20293,7 +20293,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -20481,7 +20481,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -20681,7 +20681,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -20893,7 +20893,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -21105,7 +21105,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -21307,7 +21307,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -21514,7 +21514,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -21707,7 +21707,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -21895,7 +21895,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -22092,7 +22092,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -22285,7 +22285,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -22497,7 +22497,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -22709,7 +22709,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -22816,7 +22816,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Reject"
+                "$ref": "#/components/schemas/yihe_api__products__imports__Reject"
               }
             }
           }
@@ -22921,7 +22921,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -23133,7 +23133,3168 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts": {
+      "get": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "List Accounts",
+        "operationId": "listCompanyBankAccounts",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountView"
+                  },
+                  "title": "Response Listcompanybankaccounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Create",
+        "operationId": "createCompanyBankAccount",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/options": {
+      "get": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Options",
+        "operationId": "companyBankAccountOptions",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "receipt",
+                "payment"
+              ],
+              "type": "string",
+              "title": "Purpose"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountOption"
+                  },
+                  "title": "Response Companybankaccountoptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}": {
+      "get": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Detail",
+        "operationId": "getCompanyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Patch",
+        "operationId": "updateCompanyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/full-account-number": {
+      "get": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Reveal",
+        "operationId": "revealCompanyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullNumber"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/disable": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Lifecycle",
+        "operationId": "disableCompanyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enable"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/enable": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Lifecycle",
+        "operationId": "enableCompanyBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enable"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/set-default-payment": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Set Default",
+        "operationId": "setDefaultPaymentBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Version"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/set-default-receipt": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Set Default",
+        "operationId": "setDefaultReceiptBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Version"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/change-requests": {
+      "get": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "List Changes",
+        "operationId": "listCompanyBankAccountChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChangeView"
+                  },
+                  "title": "Response Listcompanybankaccountchanges"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/request-opening-balance": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Request Change",
+        "operationId": "requestBankAccountOpening",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NumberRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpeningRequest"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/request-number-change": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Request Change",
+        "operationId": "requestBankAccountNumberChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NumberRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpeningRequest"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/change-requests/{change_id}/reject": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Decide",
+        "operationId": "rejectBankAccountChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "change_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Change Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Version"
+                  },
+                  {
+                    "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Reject"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请检查填写的字段。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "系统暂时无法处理此请求，请稍后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "其他错误响应",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/company-bank-accounts/{id}/change-requests/{change_id}/approve": {
+      "post": {
+        "tags": [
+          "company-bank-accounts"
+        ],
+        "summary": "Decide",
+        "operationId": "approveBankAccountChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "change_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Change Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Version"
+                  },
+                  {
+                    "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Reject"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求格式有误。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请登录后重试。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "你没有权限执行此操作。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到请求的资源。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "此资源不支持该请求方法。",
+            "headers": {
+              "X-Request-ID": {
+                "description": "请求追踪 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -23444,7 +26605,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -23644,7 +26805,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -23847,7 +27008,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -24042,7 +27203,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -24252,7 +27413,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -24464,7 +27625,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -24676,7 +27837,7 @@
             }
           },
           "409": {
-            "description": "操作与当前状态冲突，请刷新后重试。",
+            "description": "账户仍为默认账户或存在资金依赖，不能停用。",
             "headers": {
               "X-Request-ID": {
                 "description": "请求追踪 ID",
@@ -24776,6 +27937,302 @@
           "expires_in"
         ],
         "title": "Access"
+      },
+      "AccountCreate": {
+        "properties": {
+          "account_code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Account Code"
+          },
+          "account_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Account Name"
+          },
+          "bank_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Bank Name"
+          },
+          "bank_branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Branch"
+          },
+          "bank_account_no": {
+            "type": "string",
+            "format": "password",
+            "title": "Bank Account No",
+            "writeOnly": true
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "currency_code": {
+            "type": "string",
+            "const": "CNY",
+            "title": "Currency Code",
+            "default": "CNY"
+          },
+          "account_type": {
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "GENERAL",
+              "OTHER"
+            ],
+            "title": "Account Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_code",
+          "account_name",
+          "bank_name",
+          "bank_account_no",
+          "account_type"
+        ],
+        "title": "AccountCreate"
+      },
+      "AccountOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "bank_name": {
+            "type": "string",
+            "title": "Bank Name"
+          },
+          "masked_account_no": {
+            "type": "string",
+            "title": "Masked Account No"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "bank_name",
+          "masked_account_no",
+          "currency_code"
+        ],
+        "title": "AccountOption"
+      },
+      "AccountPatch": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "bank_branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Branch"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no"
+        ],
+        "title": "AccountPatch"
+      },
+      "AccountView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "bank_name": {
+            "type": "string",
+            "title": "Bank Name"
+          },
+          "masked_account_no": {
+            "type": "string",
+            "title": "Masked Account No"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "account_code": {
+            "type": "string",
+            "title": "Account Code"
+          },
+          "account_name": {
+            "type": "string",
+            "title": "Account Name"
+          },
+          "account_type": {
+            "type": "string",
+            "title": "Account Type"
+          },
+          "bank_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Branch"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "opening_balance": {
+            "type": "string",
+            "title": "Opening Balance"
+          },
+          "opening_balance_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Balance Date"
+          },
+          "is_default_receipt": {
+            "type": "boolean",
+            "title": "Is Default Receipt"
+          },
+          "is_default_payment": {
+            "type": "boolean",
+            "title": "Is Default Payment"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "bank_name",
+          "masked_account_no",
+          "currency_code",
+          "account_code",
+          "account_name",
+          "account_type",
+          "bank_branch",
+          "description",
+          "opening_balance",
+          "opening_balance_date",
+          "is_default_receipt",
+          "is_default_payment",
+          "is_active",
+          "version_no"
+        ],
+        "title": "AccountView"
       },
       "AssignmentView": {
         "properties": {
@@ -25317,6 +28774,129 @@
           "code"
         ],
         "title": "ChallengeVerify"
+      },
+      "ChangeView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "request_type": {
+            "type": "string",
+            "title": "Request Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "account_version": {
+            "type": "integer",
+            "title": "Account Version"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "rejected_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected By"
+          },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected At"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "request_type",
+          "status",
+          "account_version",
+          "created_by",
+          "created_at",
+          "approved_by",
+          "approved_at",
+          "rejected_by",
+          "rejected_at",
+          "amount",
+          "as_of_date",
+          "version_no"
+        ],
+        "title": "ChangeView"
       },
       "CommitFile": {
         "properties": {
@@ -26111,6 +29691,33 @@
         ],
         "title": "EffectivePermissions"
       },
+      "Enable": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "confirm_zero_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Zero As Of"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no"
+        ],
+        "title": "Enable"
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -26137,6 +29744,11 @@
           "PRODUCT_ATTRIBUTES_INVALID",
           "PRODUCT_UNIT_REQUIRED",
           "PRODUCT_TRACKING_MODE_LOCKED",
+          "COMPANY_BANK_ACCOUNT_CONFLICT",
+          "BANK_ACCOUNT_OPENING_LOCKED",
+          "BANK_ACCOUNT_NUMBER_LOCKED",
+          "BANK_ACCOUNT_INACTIVE",
+          "BANK_ACCOUNT_DISABLE_BLOCKED",
           "WAREHOUSE_CODE_CONFLICT",
           "WAREHOUSE_OPERATION_NOT_ALLOWED",
           "WAREHOUSE_DISABLE_BLOCKED",
@@ -26285,6 +29897,19 @@
           "version_no"
         ],
         "title": "FileView"
+      },
+      "FullNumber": {
+        "properties": {
+          "bank_account_no": {
+            "type": "string",
+            "title": "Bank Account No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bank_account_no"
+        ],
+        "title": "FullNumber"
       },
       "HealthResponse": {
         "properties": {
@@ -26596,6 +30221,71 @@
           "parent_id"
         ],
         "title": "Move"
+      },
+      "NumberRequest": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "bank_account_no": {
+            "type": "string",
+            "format": "password",
+            "title": "Bank Account No",
+            "writeOnly": true
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no",
+          "bank_account_no",
+          "reason"
+        ],
+        "title": "NumberRequest"
+      },
+      "OpeningRequest": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?[0-9]{1,16}(\\.[0-9]{1,2})?$",
+            "title": "Amount"
+          },
+          "as_of_date": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of Date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no",
+          "amount",
+          "as_of_date",
+          "reason"
+        ],
+        "title": "OpeningRequest"
       },
       "Page": {
         "properties": {
@@ -27767,39 +31457,6 @@
           "status"
         ],
         "title": "Receipt"
-      },
-      "Reject": {
-        "properties": {
-          "version_no": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Version No"
-          },
-          "preview_hash": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Preview Hash"
-          },
-          "source_file_sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Source File Sha256"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "version_no",
-          "preview_hash",
-          "source_file_sha256",
-          "reason"
-        ],
-        "title": "Reject"
       },
       "RoleAssignment": {
         "properties": {
@@ -30343,6 +34000,62 @@
           "version_no"
         ],
         "title": "WarehouseView"
+      },
+      "yihe_api__bank_accounts__router__Reject": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no",
+          "reason"
+        ],
+        "title": "Reject"
+      },
+      "yihe_api__products__imports__Reject": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "preview_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Hash"
+          },
+          "source_file_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source File Sha256"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version_no",
+          "preview_hash",
+          "source_file_sha256",
+          "reason"
+        ],
+        "title": "Reject"
       }
     }
   }

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from yihe_api.audit.router import router as audit_router
 from yihe_api.auth.router import router as auth_router
+from yihe_api.bank_accounts.router import router as bank_accounts_router
 from yihe_api.errors import ERROR_RESPONSES, TRACE_HEADERS, install_error_handlers
 from yihe_api.files.router import router as files_router
 from yihe_api.master_data.customer_import_router import router as customer_import_router
@@ -72,4 +73,5 @@ app.include_router(product_categories_router, prefix="/api/v1")
 app.include_router(products_router, prefix="/api/v1")
 app.include_router(product_import_router, prefix="/api/v1")
 
+app.include_router(bank_accounts_router, prefix="/api/v1")
 app.include_router(warehouses_router, prefix="/api/v1")

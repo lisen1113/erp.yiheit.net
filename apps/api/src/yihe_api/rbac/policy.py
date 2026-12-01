@@ -111,6 +111,20 @@ PRODUCT_GRANTS = {
     },
     **dict.fromkeys(("SALES", "PURCHASE", "WAREHOUSE", "AUDITOR"), {"product.view"}),
 }
+BANK_ACCOUNT_GRANTS = {
+    "FINANCE": {
+        "bank_account.create",
+        "bank_account.edit",
+        "bank_account.enable",
+        "bank_account.disable",
+        "bank_account.default.set",
+        "bank_account.opening_balance.set",
+        "bank_account.change.request",
+        "bank_account.change.approve",
+    },
+    "MANAGEMENT": {BANK_MASKED},
+    "AUDITOR": {BANK_MASKED},
+}
 WAREHOUSE_GRANTS = {
     "SYSTEM_ADMIN": {"warehouse.view", "warehouse.create", "warehouse.edit", "warehouse.disable"},
     **dict.fromkeys(
@@ -124,6 +138,9 @@ HIGH_PERMISSIONS = SOD_ACTIONS | {
     COST_VIEW,
     MARGIN_VIEW,
     BANK_FULL,
+    "bank_account.opening_balance.set",
+    "bank_account.change.request",
+    "bank_account.change.approve",
     "file_asset.view_sensitive",
     "migration_file.upload",
     "migration_file.download",
@@ -168,6 +185,7 @@ PERMISSIONS = (
         *CATEGORY_GRANTS.values(),
         *PRODUCT_GRANTS.values(),
         *WAREHOUSE_GRANTS.values(),
+        *BANK_ACCOUNT_GRANTS.values(),
     )
 )
 SYSTEM_ADMIN = "SYSTEM_ADMIN"

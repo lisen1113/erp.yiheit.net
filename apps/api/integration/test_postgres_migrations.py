@@ -67,6 +67,7 @@ MASTER_TABLES = sorted(
 
 BATCH_TABLES = sorted([*MASTER_TABLES, "product_import_batch"])
 WAREHOUSE_TABLES = sorted([*BATCH_TABLES, "warehouse"])
+BANK_TABLES = sorted([*WAREHOUSE_TABLES, "company_bank_account", "bank_account_change_request"])
 
 
 @pytest.fixture(scope="module")
@@ -78,6 +79,8 @@ def migrated_engine():
             assert inspect(connection).get_table_names() == []
         assert len(alembic("heads").splitlines()) == 1
         alembic("upgrade", "head")
+        assert sorted(inspect(engine).get_table_names()) == BANK_TABLES
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == WAREHOUSE_TABLES
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == BATCH_TABLES
@@ -181,7 +184,7 @@ def migrated_engine():
                 {"raw": "　ａｂ ｃ－１２３　"},
             )
         alembic("upgrade", "head")
-        assert sorted(inspect(engine).get_table_names()) == WAREHOUSE_TABLES
+        assert sorted(inspect(engine).get_table_names()) == BANK_TABLES
         with pytest.raises(IntegrityError), engine.begin() as connection:
             connection.execute(text("UPDATE business_partner SET tax_no = ' abc-123 '"))
         with engine.begin() as connection:
@@ -199,7 +202,7 @@ def migrated_engine():
 def test_upgrade_downgrade_and_reupgrade(migrated_engine) -> None:
     with migrated_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0015_warehouse"
+            "0016_company_bank_account"
         )
 
 
