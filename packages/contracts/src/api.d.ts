@@ -2259,6 +2259,44 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ChangeView */
+        ChangeView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Request Type */
+            request_type: string;
+            /** Status */
+            status: string;
+            /** Account Version */
+            account_version: number;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Approved By */
+            approved_by: string | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Rejected By */
+            rejected_by: string | null;
+            /** Rejected At */
+            rejected_at: string | null;
+            /** Amount */
+            amount: string | null;
+            /** As Of Date */
+            as_of_date: string | null;
+            /** Version No */
+            version_no: number;
+        };
         /** CommitFile */
         CommitFile: {
             /**
@@ -2270,6 +2308,55 @@ export interface components {
             content_b64: string;
             /** Preview Token */
             preview_token: string;
+        };
+        /** CompanyProfileChangeView */
+        CompanyProfileChangeView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Status */
+            status: string;
+            /** Before Snapshot */
+            before_snapshot: {
+                [key: string]: string | null;
+            };
+            /** Proposed Snapshot */
+            proposed_snapshot: {
+                [key: string]: string | null;
+            };
+            /** Reason */
+            reason: string;
+            /**
+             * Requested By
+             * Format: uuid
+             */
+            requested_by: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Approved By */
+            approved_by: string | null;
+            /** Approved At */
+            approved_at: string | null;
+            /** Rejected By */
+            rejected_by: string | null;
+            /** Rejected At */
+            rejected_at: string | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /** Base Version No */
+            base_version_no: number;
+            /** Version No */
+            version_no: number;
         };
         /** ConfirmPassword */
         ConfirmPassword: {
@@ -4013,99 +4100,12 @@ export interface components {
             /** Version No */
             version_no: number;
         };
-        /** ChangeView */
-        yihe_api__bank_accounts__router__ChangeView: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Request Type */
-            request_type: string;
-            /** Status */
-            status: string;
-            /** Account Version */
-            account_version: number;
-            /**
-             * Created By
-             * Format: uuid
-             */
-            created_by: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Approved By */
-            approved_by: string | null;
-            /** Approved At */
-            approved_at: string | null;
-            /** Rejected By */
-            rejected_by: string | null;
-            /** Rejected At */
-            rejected_at: string | null;
-            /** Amount */
-            amount: string | null;
-            /** As Of Date */
-            as_of_date: string | null;
-            /** Version No */
-            version_no: number;
-        };
         /** Reject */
         yihe_api__bank_accounts__router__Reject: {
             /** Version No */
             version_no: number;
             /** Reason */
             reason: string;
-        };
-        /** ChangeView */
-        yihe_api__company_profile__router__ChangeView: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Company Id
-             * Format: uuid
-             */
-            company_id: string;
-            /** Status */
-            status: string;
-            /** Before Snapshot */
-            before_snapshot: {
-                [key: string]: string | null;
-            };
-            /** Proposed Snapshot */
-            proposed_snapshot: {
-                [key: string]: string | null;
-            };
-            /** Reason */
-            reason: string;
-            /**
-             * Requested By
-             * Format: uuid
-             */
-            requested_by: string;
-            /**
-             * Requested At
-             * Format: date-time
-             */
-            requested_at: string;
-            /** Approved By */
-            approved_by: string | null;
-            /** Approved At */
-            approved_at: string | null;
-            /** Rejected By */
-            rejected_by: string | null;
-            /** Rejected At */
-            rejected_at: string | null;
-            /** Rejection Reason */
-            rejection_reason: string | null;
-            /** Base Version No */
-            base_version_no: number;
-            /** Version No */
-            version_no: number;
         };
         /** Reject */
         yihe_api__company_profile__router__Reject: {
@@ -19195,7 +19195,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["yihe_api__bank_accounts__router__ChangeView"][];
+                    "application/json": components["schemas"]["ChangeView"][];
                 };
             };
             /** @description 请求格式有误。 */
@@ -20947,7 +20947,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["yihe_api__company_profile__router__ChangeView"][];
+                    "application/json": components["schemas"]["CompanyProfileChangeView"][];
                 };
             };
             /** @description 请求格式有误。 */
@@ -21193,7 +21193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["yihe_api__company_profile__router__ChangeView"];
+                    "application/json": components["schemas"]["CompanyProfileChangeView"];
                 };
             };
             /** @description 请求格式有误。 */

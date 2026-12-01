@@ -133,7 +133,7 @@ class ProfileView(BaseModel):
     default_receipt: DefaultReceipt | None
 
 
-class ChangeView(BaseModel):
+class CompanyProfileChangeView(BaseModel):
     id: UUID
     company_id: UUID
     status: str
@@ -243,7 +243,7 @@ def mark_pending_stale(db: Session, request: Request, actor: Actor, company: Com
         log(db, request, actor, "company_profile_change.stale", entry.id)
 
 
-def change_view(row: CompanyProfileChange, company: Company) -> ChangeView:
+def change_view(row: CompanyProfileChange, company: Company) -> CompanyProfileChangeView:
     valid = set(ControlledFields.model_fields)
     before = {key: value for key, value in row.before_snapshot.items() if key in valid}
     proposed = {key: value for key, value in row.proposed_snapshot.items() if key in valid}
@@ -252,7 +252,7 @@ def change_view(row: CompanyProfileChange, company: Company) -> ChangeView:
         or digest(row.before_snapshot, row.proposed_snapshot, row.base_version_no, row.reason)
         != row.payload_hash
     )
-    return ChangeView(
+    return CompanyProfileChangeView(
         id=row.id,
         company_id=row.company_id,
         status="STALE" if stale else row.status,
@@ -404,7 +404,7 @@ def list_changes(
     principal: Current,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> list[ChangeView]:
+) -> list[CompanyProfileChangeView]:
     principal.require("company.profile.view", company=True)
     company = load_company(db, principal.user.company_id)
     entries = db.scalars(
@@ -417,7 +417,7 @@ def list_changes(
 
 
 @router.get("/change-requests/{id}", operation_id="getCompanyProfileChange")
-def get_change(id: UUID, db: DB, principal: Current) -> ChangeView:
+def get_change(id: UUID, db: DB, principal: Current) -> CompanyProfileChangeView:
     principal.require("company.profile.view", company=True)
     company = load_company(db, principal.user.company_id)
     entry = db.scalar(change_query(company.id, id))

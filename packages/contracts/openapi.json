@@ -25296,7 +25296,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/yihe_api__bank_accounts__router__ChangeView"
+                    "$ref": "#/components/schemas/ChangeView"
                   },
                   "title": "Response Listcompanybankaccountchanges"
                 }
@@ -28534,7 +28534,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/yihe_api__company_profile__router__ChangeView"
+                    "$ref": "#/components/schemas/CompanyProfileChangeView"
                   },
                   "title": "Response Listcompanyprofilechanges"
                 }
@@ -28731,7 +28731,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/yihe_api__company_profile__router__ChangeView"
+                  "$ref": "#/components/schemas/CompanyProfileChangeView"
                 }
               }
             }
@@ -30205,6 +30205,129 @@
         ],
         "title": "ChallengeVerify"
       },
+      "ChangeView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "request_type": {
+            "type": "string",
+            "title": "Request Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "account_version": {
+            "type": "integer",
+            "title": "Account Version"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "rejected_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected By"
+          },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected At"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "request_type",
+          "status",
+          "account_version",
+          "created_by",
+          "created_at",
+          "approved_by",
+          "approved_at",
+          "rejected_by",
+          "rejected_at",
+          "amount",
+          "as_of_date",
+          "version_no"
+        ],
+        "title": "ChangeView"
+      },
       "CommitFile": {
         "properties": {
           "format": {
@@ -30234,6 +30357,152 @@
           "preview_token"
         ],
         "title": "CommitFile"
+      },
+      "CompanyProfileChangeView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Company Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "before_snapshot": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Before Snapshot"
+          },
+          "proposed_snapshot": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Proposed Snapshot"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "requested_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requested By"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "rejected_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected By"
+          },
+          "rejected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected At"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "base_version_no": {
+            "type": "integer",
+            "title": "Base Version No"
+          },
+          "version_no": {
+            "type": "integer",
+            "title": "Version No"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "company_id",
+          "status",
+          "before_snapshot",
+          "proposed_snapshot",
+          "reason",
+          "requested_by",
+          "requested_at",
+          "approved_by",
+          "approved_at",
+          "rejected_by",
+          "rejected_at",
+          "rejection_reason",
+          "base_version_no",
+          "version_no"
+        ],
+        "title": "CompanyProfileChangeView"
       },
       "ConfirmPassword": {
         "properties": {
@@ -35839,129 +36108,6 @@
         ],
         "title": "WarehouseView"
       },
-      "yihe_api__bank_accounts__router__ChangeView": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "request_type": {
-            "type": "string",
-            "title": "Request Type"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "account_version": {
-            "type": "integer",
-            "title": "Account Version"
-          },
-          "created_by": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Created By"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "approved_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approved By"
-          },
-          "approved_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approved At"
-          },
-          "rejected_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rejected By"
-          },
-          "rejected_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rejected At"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Amount"
-          },
-          "as_of_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "As Of Date"
-          },
-          "version_no": {
-            "type": "integer",
-            "title": "Version No"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "request_type",
-          "status",
-          "account_version",
-          "created_by",
-          "created_at",
-          "approved_by",
-          "approved_at",
-          "rejected_by",
-          "rejected_at",
-          "amount",
-          "as_of_date",
-          "version_no"
-        ],
-        "title": "ChangeView"
-      },
       "yihe_api__bank_accounts__router__Reject": {
         "properties": {
           "version_no": {
@@ -35984,152 +36130,6 @@
           "reason"
         ],
         "title": "Reject"
-      },
-      "yihe_api__company_profile__router__ChangeView": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "company_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Company Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "before_snapshot": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "object",
-            "title": "Before Snapshot"
-          },
-          "proposed_snapshot": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "object",
-            "title": "Proposed Snapshot"
-          },
-          "reason": {
-            "type": "string",
-            "title": "Reason"
-          },
-          "requested_by": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Requested By"
-          },
-          "requested_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Requested At"
-          },
-          "approved_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approved By"
-          },
-          "approved_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approved At"
-          },
-          "rejected_by": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rejected By"
-          },
-          "rejected_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rejected At"
-          },
-          "rejection_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rejection Reason"
-          },
-          "base_version_no": {
-            "type": "integer",
-            "title": "Base Version No"
-          },
-          "version_no": {
-            "type": "integer",
-            "title": "Version No"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "company_id",
-          "status",
-          "before_snapshot",
-          "proposed_snapshot",
-          "reason",
-          "requested_by",
-          "requested_at",
-          "approved_by",
-          "approved_at",
-          "rejected_by",
-          "rejected_at",
-          "rejection_reason",
-          "base_version_no",
-          "version_no"
-        ],
-        "title": "ChangeView"
       },
       "yihe_api__company_profile__router__Reject": {
         "properties": {

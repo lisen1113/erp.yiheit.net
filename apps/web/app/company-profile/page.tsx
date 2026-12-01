@@ -18,7 +18,7 @@ const controlled = {
   tax_no: "税号", unified_social_credit_code: "统一社会信用代码",
 } as const;
 type Profile = components["schemas"]["ProfileView"];
-type Change = components["schemas"]["ChangeView"];
+type Change = components["schemas"]["CompanyProfileChangeView"];
 type Grants = components["schemas"]["EffectivePermissions"];
 type Challenge = components["schemas"]["Challenge"];
 type Field = keyof typeof ordinary | keyof typeof controlled;
@@ -113,7 +113,7 @@ export default function CompanyProfile() {
       <Button onClick={() => void auth.logout().catch(fail).finally(() => {
         setGrants(undefined); setProfile(undefined); setChanges([]); setEditor(undefined); pending.current = null;
       })}>退出</Button></Space>
-      {[[controlled, "公司登记资料"], [ordinary, "联系与办公资料"]].map(([fields, title]) =>
+      {([[controlled, "公司登记资料"], [ordinary, "联系与办公资料"]] as const).map(([fields, title]) =>
         <Descriptions key={String(title)} title={String(title)} bordered items={Object.entries(fields).map(([key, label]) =>
           ({key, label, children: profile[key as Field] ?? "—"}))} />)}
       <Card title="默认收款账户">{profile.default_receipt
