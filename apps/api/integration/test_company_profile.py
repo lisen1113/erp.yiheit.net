@@ -1,6 +1,7 @@
 """Company profile permissions and transaction behavior on PostgreSQL."""
 
-from uuid import uuid4
+from datetime import date
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +9,7 @@ from test_authorization import ORIGIN, create_company, create_user, grant
 from test_authorization import auth_env as auth_env
 from test_suppliers import write
 from yihe_api.auth.router import session_factory
+from yihe_api.bank_accounts.models import CompanyBankAccount
 from yihe_api.main import app
 
 PATH = "/api/v1/company-profile"
@@ -84,3 +86,55 @@ def test_company_profile_stale_after_patch(profile_env):
     assert approval.status_code == 409 and approval.json()["code"] == "COMPANY_PROFILE_CHANGE_STALE"
     row = client.get(PATH, headers=maker).json()
     assert row["telephone"] == "001 0123" and row["website"] == "https://example.invalid/test"
+
+
+def test_default_receipt_is_masked_and_derived(profile_env):
+    client, maker, _, outsider = profile_env
+    company = UUID(client.get(PATH, headers=maker).json()["id"])
+    actor = uuid4()
+    bank_id = uuid4()
+    with session_factory().begin() as db:
+        db.add(
+            CompanyBankAccount(
+                id=bank_id,
+                company_id=company,
+                created_by=actor,
+                updated_by=actor,
+                account_code="T019-BANK",
+                account_name="Synthetic receipt account",
+                bank_name="Synthetic bank",
+                account_type="GENERAL",
+                account_no_encrypted=b"fixture",
+                account_no_fingerprint="a" * 64,
+                account_no_last4="1234",
+                encryption_key_version="v1",
+                opening_balance_date=date(2026, 1, 1),
+                is_active=True,
+                is_default_receipt=True,
+            )
+        )
+    row = client.get(PATH, headers=maker).json()
+    assert row["default_bank_account_id"] == str(bank_id)
+    assert row["default_receipt"] == {
+        "id": str(bank_id),
+        "account_name": "Synthetic receipt account",
+        "bank_name": "Synthetic bank",
+        "masked_account_no": "****1234",
+    }
+    assert client.get(PATH, headers=outsider).json()["default_receipt"] is None
+    assert (
+        write(
+            client,
+            maker,
+            "PATCH",
+            PATH,
+            {
+                "version_no": row["version_no"],
+                "default_bank_account_id": str(bank_id),
+            },
+        ).status_code
+        == 422
+    )
+    with session_factory().begin() as db:
+        db.get_one(CompanyBankAccount, bank_id).is_default_receipt = False
+    assert client.get(PATH, headers=maker).json()["default_receipt"] is None
