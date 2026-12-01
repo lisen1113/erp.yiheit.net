@@ -218,7 +218,7 @@ SYSTEM_ROLES = {
     "SALES": ("销售", Scope.SELF, False, {BANK_MASKED, "quotation.create", "quotation.render"}),
     "PURCHASE": ("采购", Scope.SELF, False, {BANK_MASKED}),
     "WAREHOUSE": ("仓库", Scope.SELF, False, set()),
-    "AUDITOR": ("审计员", Scope.COMPANY, False, {"system.audit.view"}),
+    "AUDITOR": ("审计员", Scope.COMPANY, False, {"system.audit.view", "company.profile.view"}),
 }
 
 

@@ -103,6 +103,15 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
     if company is None:
         company = Company(
             id=COMPANY_ID,
+            legal_name_cn="上海以和测试公司",
+            legal_name_en="Yihe Test Company",
+            short_name_cn="以和测试",
+            short_name_en="Yihe Test",
+            tax_no="SYNTHETIC-TAX-001",
+            unified_social_credit_code="SYNTHETIC-CREDIT-001",
+            registered_address_cn="合成测试地址",
+            telephone="000 0000 0000",
+            website="https://example.invalid",
             code=COMPANY_CODE,
             name=COMPANY_NAME,
             created_by=ACTOR_ID,

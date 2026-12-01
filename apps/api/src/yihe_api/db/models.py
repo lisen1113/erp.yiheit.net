@@ -81,6 +81,23 @@ class Company(IdentityMixin, AuditMixin, SoftDeleteMixin, Base):
     code: Mapped[str] = mapped_column(String(20), unique=True)
     name: Mapped[str] = mapped_column(String(200))
 
+    legal_name_cn: Mapped[str | None] = mapped_column(String(200))
+    legal_name_en: Mapped[str | None] = mapped_column(String(200))
+    short_name_cn: Mapped[str | None] = mapped_column(String(100))
+    short_name_en: Mapped[str | None] = mapped_column(String(100))
+    tax_no: Mapped[str | None] = mapped_column(String(32), unique=True)
+    unified_social_credit_code: Mapped[str | None] = mapped_column(String(32), unique=True)
+    registered_address_cn: Mapped[str | None] = mapped_column(String(500))
+    registered_address_en: Mapped[str | None] = mapped_column(String(500))
+    office_address_cn: Mapped[str | None] = mapped_column(String(500))
+    office_address_en: Mapped[str | None] = mapped_column(String(500))
+    receipt_address: Mapped[str | None] = mapped_column(String(500))
+    shipping_address: Mapped[str | None] = mapped_column(String(500))
+    postal_code: Mapped[str | None] = mapped_column(String(12))
+    telephone: Mapped[str | None] = mapped_column(String(50))
+    website: Mapped[str | None] = mapped_column(String(200))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
     @declared_attr.directive
     def __mapper_args__(cls) -> dict[str, Any]:
         return {"version_id_col": cls.version_no}

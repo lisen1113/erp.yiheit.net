@@ -1,6 +1,7 @@
 """Transaction locks and eligibility checks for future cash posting integrations."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from yihe_api.bank_accounts.models import CompanyBankAccount
+from yihe_api.bank_accounts.security import reveal_number
 from yihe_api.errors import ApiError, ErrorCode
 
 
@@ -62,3 +64,35 @@ def assert_bank_account_can_disable(db: Session, company_id: UUID, account_id: U
         or any(provider(db, company_id, account_id) for provider in CASH_FACT_PROVIDERS)
     ):
         raise ApiError(ErrorCode.BANK_ACCOUNT_DISABLE_BLOCKED)
+
+
+@dataclass(frozen=True)
+class ReceiptBusinessDisplay:
+    account_name: str
+    bank_name: str
+    bank_branch: str | None
+    account_no: str
+
+
+def default_receipt_business_display(
+    db: Session, company_id: UUID
+) -> tuple[UUID, ReceiptBusinessDisplay] | None:
+    """Project only the current active default receipt account for company profile readers."""
+    row = db.scalar(
+        select(CompanyBankAccount).where(
+            CompanyBankAccount.company_id == company_id,
+            CompanyBankAccount.is_default_receipt.is_(True),
+            CompanyBankAccount.is_active.is_(True),
+            CompanyBankAccount.is_deleted.is_(False),
+        )
+    )
+    if row is None:
+        return None
+    return row.id, ReceiptBusinessDisplay(
+        account_name=row.account_name,
+        bank_name=row.bank_name,
+        bank_branch=row.bank_branch,
+        account_no=reveal_number(
+            row.account_no_encrypted, company_id, row.id, row.encryption_key_version
+        ),
+    )
