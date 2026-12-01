@@ -2620,17 +2620,14 @@ export interface components {
         };
         /** DefaultReceipt */
         DefaultReceipt: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
             /** Account Name */
             account_name: string;
             /** Bank Name */
             bank_name: string;
-            /** Masked Account No */
-            masked_account_no: string;
+            /** Bank Branch */
+            bank_branch: string | null;
+            /** Account No */
+            account_no: string;
         };
         /** DirectoryCreate */
         DirectoryCreate: {

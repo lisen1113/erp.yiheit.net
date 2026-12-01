@@ -1,6 +1,8 @@
 """Company profile permissions and transaction behavior on PostgreSQL."""
 
+import base64
 from datetime import date
+from secrets import token_bytes
 from uuid import UUID, uuid4
 
 import pytest
@@ -10,7 +12,11 @@ from test_authorization import auth_env as auth_env
 from test_suppliers import write
 from yihe_api.auth.router import session_factory
 from yihe_api.bank_accounts.models import CompanyBankAccount
+from yihe_api.bank_accounts.security import protect_number
+from yihe_api.db.models import Company
 from yihe_api.main import app
+from yihe_api.rbac.bootstrap import seed_roles
+from yihe_api.rbac.models import UserRole
 
 PATH = "/api/v1/company-profile"
 
@@ -88,12 +94,22 @@ def test_company_profile_stale_after_patch(profile_env):
     assert row["telephone"] == "001 0123" and row["website"] == "https://example.invalid/test"
 
 
-def test_default_receipt_is_masked_and_derived(profile_env):
+def test_auditor_business_receipt_and_read_only(profile_env, monkeypatch):
     client, maker, _, outsider = profile_env
     company = UUID(client.get(PATH, headers=maker).json()["id"])
     actor = uuid4()
     bank_id = uuid4()
+    for suffix in ("ENCRYPTION_KEY_V1", "FINGERPRINT_KEY"):
+        monkeypatch.setenv(f"ERP_BANK_ACCOUNT_{suffix}", base64.b64encode(token_bytes(32)).decode())
+    number = protect_number("TEST-ACCOUNT-1234", company, bank_id)
     with session_factory().begin() as db:
+        auditor, _, audit_headers = create_user(db, company, verified=False)
+        role = seed_roles(db, company, actor)["AUDITOR"]
+        db.add(UserRole(company_id=company, user_id=auditor.id, role_id=role.id, assigned_by=actor))
+        profile = db.get_one(Company, company)
+        profile.legal_name_cn = "合成测试公司"
+        profile.tax_no = "SYNTHETIC-T019"
+        profile.registered_address_cn = "合成注册地址"
         db.add(
             CompanyBankAccount(
                 id=bank_id,
@@ -104,8 +120,8 @@ def test_default_receipt_is_masked_and_derived(profile_env):
                 account_name="Synthetic receipt account",
                 bank_name="Synthetic bank",
                 account_type="GENERAL",
-                account_no_encrypted=b"fixture",
-                account_no_fingerprint="a" * 64,
+                account_no_encrypted=number.encrypted,
+                account_no_fingerprint=number.fingerprint,
                 account_no_last4="1234",
                 encryption_key_version="v1",
                 opening_balance_date=date(2026, 1, 1),
@@ -113,13 +129,43 @@ def test_default_receipt_is_masked_and_derived(profile_env):
                 is_default_receipt=True,
             )
         )
-    row = client.get(PATH, headers=maker).json()
+    result = client.get(PATH, headers=audit_headers)
+    assert result.status_code == 200, result.text
+    assert "no-store" in result.headers["cache-control"]
+    row = result.json()
+    assert row["legal_name_cn"] == "合成测试公司"
+    assert row["tax_no"] == "SYNTHETIC-T019"
+    assert row["registered_address_cn"] == "合成注册地址"
+    version = {"version_no": row["version_no"]}
+    bank_path = f"/api/v1/company-bank-accounts/{bank_id}"
+    assert client.get(f"{bank_path}/full-account-number", headers=audit_headers).status_code == 403
+    for method, url, body in (
+        ("PATCH", PATH, version | {"telephone": "123"}),
+        (
+            "PUT",
+            f"{PATH}/change-requests",
+            version | {"changes": {"tax_no": "OTHER"}, "reason": "Synthetic"},
+        ),
+        ("POST", f"{PATH}/change-requests/{uuid4()}/approve", version),
+        ("PATCH", bank_path, version),
+        (
+            "POST",
+            f"{bank_path}/request-opening-balance",
+            version
+            | {
+                "amount": "1.00",
+                "as_of_date": "2026-01-01",
+                "reason": "Synthetic",
+            },
+        ),
+    ):
+        assert write(client, audit_headers, method, url, body).status_code == 403
     assert row["default_bank_account_id"] == str(bank_id)
     assert row["default_receipt"] == {
-        "id": str(bank_id),
         "account_name": "Synthetic receipt account",
         "bank_name": "Synthetic bank",
-        "masked_account_no": "****1234",
+        "bank_branch": None,
+        "account_no": "TEST-ACCOUNT-1234",
     }
     assert client.get(PATH, headers=outsider).json()["default_receipt"] is None
     assert (

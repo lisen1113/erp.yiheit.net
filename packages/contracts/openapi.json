@@ -31293,11 +31293,6 @@
       },
       "DefaultReceipt": {
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
           "account_name": {
             "type": "string",
             "title": "Account Name"
@@ -31306,17 +31301,28 @@
             "type": "string",
             "title": "Bank Name"
           },
-          "masked_account_no": {
+          "bank_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Branch"
+          },
+          "account_no": {
             "type": "string",
-            "title": "Masked Account No"
+            "title": "Account No"
           }
         },
         "type": "object",
         "required": [
-          "id",
           "account_name",
           "bank_name",
-          "masked_account_no"
+          "bank_branch",
+          "account_no"
         ],
         "title": "DefaultReceipt"
       },

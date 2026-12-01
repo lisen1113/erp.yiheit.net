@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
-from yihe_api.bank_accounts.models import CompanyBankAccount
+from yihe_api.bank_accounts.service import default_receipt_business_display
 from yihe_api.company_profile.models import CompanyProfileChange
 from yihe_api.db.models import Company
 from yihe_api.errors import ApiError, ErrorCode
@@ -98,10 +98,11 @@ class Reject(Version):
 
 
 class DefaultReceipt(BaseModel):
-    id: UUID
+    model_config = ConfigDict(from_attributes=True)
     account_name: str
     bank_name: str
-    masked_account_no: str
+    bank_branch: str | None
+    account_no: str
 
 
 class ProfileView(BaseModel):
@@ -272,37 +273,18 @@ def change_view(row: CompanyProfileChange, company: Company) -> CompanyProfileCh
 
 
 @router.get("", operation_id="getCompanyProfile")
-def detail(db: DB, principal: Current) -> ProfileView:
+def detail(db: DB, principal: Current, response: Response) -> ProfileView:
     principal.require("company.profile.view", company=True)
     row = load_company(db, principal.user.company_id)
-    default = db.execute(
-        select(
-            CompanyBankAccount.id,
-            CompanyBankAccount.account_name,
-            CompanyBankAccount.bank_name,
-            CompanyBankAccount.account_no_last4,
-        ).where(
-            CompanyBankAccount.company_id == row.id,
-            CompanyBankAccount.is_default_receipt.is_(True),
-            CompanyBankAccount.is_active.is_(True),
-            CompanyBankAccount.is_deleted.is_(False),
-        )
-    ).one_or_none()
-    receipt = (
-        DefaultReceipt(
-            id=default.id,
-            account_name=default.account_name,
-            bank_name=default.bank_name,
-            masked_account_no="****" + default.account_no_last4,
-        )
-        if default
-        else None
-    )
+    default = default_receipt_business_display(db, row.id)
+    account_id, display = default if default else (None, None)
+    response.headers["Cache-Control"] = "no-store, private"
+    receipt = DefaultReceipt.model_validate(display) if display else None
     fields = ProfileView.model_fields.keys() - {"default_receipt", "default_bank_account_id"}
     return ProfileView(
         **{field: getattr(row, field) for field in fields},
         default_receipt=receipt,
-        default_bank_account_id=receipt.id if receipt else None,
+        default_bank_account_id=account_id,
     )
 
 

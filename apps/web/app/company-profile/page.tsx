@@ -119,7 +119,7 @@ export default function CompanyProfile() {
           ({key, label: String(label), children: profile[key as Field] ?? "—"}))} />)}
       <Card title="默认收款账户" extra={can("bank_account.default.set") &&
         <Link href="/company-bank-accounts">前往银行账户管理切换</Link>}>{profile.default_receipt
-        ? [profile.default_receipt.account_name, profile.default_receipt.bank_name, profile.default_receipt.masked_account_no].join(" · ")
+        ? [profile.default_receipt.account_name, profile.default_receipt.bank_name, profile.default_receipt.bank_branch, profile.default_receipt.account_no].filter(Boolean).join(" · ")
         : "尚未设置"}</Card>
       {editor && <Card title={typeof editor === "object" ? (editor.action === "approve" ? "批准变更" : "驳回变更") : "填写公司资料"}
         key={typeof editor === "object" ? editor.change.id + editor.action : editor}>

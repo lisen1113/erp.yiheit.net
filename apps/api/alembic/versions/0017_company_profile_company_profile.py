@@ -103,6 +103,12 @@ def upgrade() -> None:
     op.create_unique_constraint(
         op.f("uq_company_unified_social_credit_code"), "company", ["unified_social_credit_code"]
     )
+    op.execute("""
+        INSERT INTO role_permission (role_id, permission_id, granted_by)
+        SELECT r.id, p.id, r.created_by FROM role r CROSS JOIN permission p
+        WHERE r.is_system AND r.code = 'AUDITOR' AND p.code = 'company.profile.view'
+        ON CONFLICT DO NOTHING
+    """)
     # ### end Alembic commands ###
 
 
