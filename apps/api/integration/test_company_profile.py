@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from test_authorization import ORIGIN, create_company, create_user, grant
 from test_authorization import auth_env as auth_env
 from test_suppliers import write
@@ -16,7 +17,7 @@ from yihe_api.bank_accounts.security import protect_number
 from yihe_api.db.models import Company
 from yihe_api.main import app
 from yihe_api.rbac.bootstrap import seed_roles
-from yihe_api.rbac.models import UserRole
+from yihe_api.rbac.models import Permission, Role, RolePermission, UserRole
 
 PATH = "/api/v1/company-profile"
 
@@ -105,6 +106,19 @@ def test_auditor_business_receipt_and_read_only(profile_env, monkeypatch):
     with session_factory().begin() as db:
         auditor, _, audit_headers = create_user(db, company, verified=False)
         role = seed_roles(db, company, auditor.id)["AUDITOR"]
+        role_codes = set(
+            db.scalars(
+                select(Role.code)
+                .join(RolePermission, RolePermission.role_id == Role.id)
+                .join(Permission, Permission.id == RolePermission.permission_id)
+                .where(
+                    Role.company_id == company,
+                    Role.is_system,
+                    Permission.code == "company.profile.view",
+                )
+            )
+        )
+        assert role_codes == {"AUDITOR", "SYSTEM_ADMIN", "MANAGEMENT", "FINANCE"}
         db.add(
             UserRole(
                 company_id=company, user_id=auditor.id, role_id=role.id, assigned_by=auditor.id
