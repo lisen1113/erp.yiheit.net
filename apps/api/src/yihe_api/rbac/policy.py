@@ -111,6 +111,12 @@ PRODUCT_GRANTS = {
     },
     **dict.fromkeys(("SALES", "PURCHASE", "WAREHOUSE", "AUDITOR"), {"product.view"}),
 }
+WAREHOUSE_GRANTS = {
+    "SYSTEM_ADMIN": {"warehouse.view", "warehouse.create", "warehouse.edit", "warehouse.disable"},
+    **dict.fromkeys(
+        ("MANAGEMENT", "PURCHASE", "SALES", "WAREHOUSE", "AUDITOR"), {"warehouse.view"}
+    ),
+}
 HIGH_PERMISSIONS = SOD_ACTIONS | {
     PARTNER_FULL,
     USER_MANAGE,
@@ -161,6 +167,7 @@ PERMISSIONS = (
         *SUPPLIER_GRANTS.values(),
         *CATEGORY_GRANTS.values(),
         *PRODUCT_GRANTS.values(),
+        *WAREHOUSE_GRANTS.values(),
     )
 )
 SYSTEM_ADMIN = "SYSTEM_ADMIN"

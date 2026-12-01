@@ -20,6 +20,7 @@ from yihe_api.rbac.policy import (
     SUPPLIER_GRANTS,
     SYSTEM_ADMIN,
     SYSTEM_ROLES,
+    WAREHOUSE_GRANTS,
 )
 
 
@@ -64,6 +65,7 @@ def seed_roles(db: Session, company_id: UUID, actor_id: UUID) -> dict[str, Role]
                 | SUPPLIER_GRANTS.get(code, set())
                 | CATEGORY_GRANTS.get(code, set())
                 | PRODUCT_GRANTS.get(code, set())
+                | WAREHOUSE_GRANTS.get(code, set())
             )
         )
         roles[code] = role

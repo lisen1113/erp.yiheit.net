@@ -30,7 +30,9 @@ from yihe_api.rbac.policy import (
     SOD_ACTIONS,
     SUPPLIER_GRANTS,
     SYSTEM_ROLES,
+    WAREHOUSE_GRANTS,
 )
+from yihe_api.warehouses.models import Warehouse
 
 
 def snapshot():
@@ -48,6 +50,7 @@ def snapshot():
                 CustomerProfile,
                 SupplierProfile,
                 ProductCategory,
+                Warehouse,
                 ProductBrand,
                 ProductUnit,
                 ProductSPU,
@@ -95,6 +98,7 @@ def test_dev_seed_repeat_reset_repeat_and_remote_isolation(monkeypatch, capsys):
         "customer_profile": 10,
         "supplier_profile": 5,
         "product_category": 23,
+        "warehouse": 5,
         "product_brand": 1,
         "product_unit": 1,
         "product_spu": 14,
@@ -115,10 +119,24 @@ def test_dev_seed_repeat_reset_repeat_and_remote_isolation(monkeypatch, capsys):
             | SUPPLIER_GRANTS.get(code, set())
             | CATEGORY_GRANTS.get(code, set())
             | PRODUCT_GRANTS.get(code, set())
+            | WAREHOUSE_GRANTS.get(code, set())
         )
         for code, role in SYSTEM_ROLES.items()
     )
     with session_factory()() as db:
+        warehouse_rows = list(db.scalars(select(Warehouse)))
+        assert len(warehouse_rows) == 5
+        assert all(
+            row.id == seed_id("warehouse", row.warehouse_no) and row.is_synthetic
+            for row in warehouse_rows
+        )
+        assert {row.warehouse_type for row in warehouse_rows} == {
+            "normal",
+            "inspection",
+            "defective",
+            "after_sales",
+            "transit",
+        }
         profiles = list(db.scalars(select(CustomerProfile)))
         assert len(profiles) == 10 and all(row.is_synthetic for row in profiles)
         assert {p.customer_type for p in profiles} >= {"standard", "credit", "prepaid", "dual"}
