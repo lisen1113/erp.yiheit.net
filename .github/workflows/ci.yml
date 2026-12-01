@@ -19,6 +19,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
+        env:
+          VITEST_MAX_WORKERS: "2"
       - run: pnpm build
       - run: pnpm contracts:check
   secrets:
@@ -81,7 +83,7 @@ jobs:
           host=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$container")
           echo "POSTGRES_HOST=$host" >> "$GITHUB_ENV"
       - name: Verify empty database, rollback, re-upgrade and database contracts
-        run: uv run --frozen pytest -v -s apps/api/integration/test_postgres_migrations.py apps/api/integration/test_authentication.py apps/api/integration/test_authorization.py apps/api/integration/test_audit.py apps/api/integration/test_idempotency.py apps/api/integration/test_business_partners.py apps/api/integration/test_customers.py apps/api/integration/test_customer_import.py apps/api/integration/test_suppliers.py apps/api/integration/test_supplier_import.py apps/api/integration/test_product_categories.py apps/api/integration/test_products.py apps/api/integration/test_warehouses.py --tb=short
+        run: uv run --frozen pytest -v -s apps/api/integration/test_postgres_migrations.py apps/api/integration/test_authentication.py apps/api/integration/test_authorization.py apps/api/integration/test_audit.py apps/api/integration/test_idempotency.py apps/api/integration/test_business_partners.py apps/api/integration/test_customers.py apps/api/integration/test_customer_import.py apps/api/integration/test_suppliers.py apps/api/integration/test_supplier_import.py apps/api/integration/test_product_categories.py apps/api/integration/test_products.py apps/api/integration/test_warehouses.py apps/api/integration/test_bank_accounts.py --tb=short
       - name: Verify Alembic from the Compose API image
         run: |
           docker compose -p "$COMPOSE_PROJECT_NAME" -f compose.yaml -f infra/compose.migrations.yaml run --rm --no-deps --build api alembic check
@@ -102,6 +104,10 @@ jobs:
               exit 1
             fi
           done
+          export ERP_BANK_ACCOUNT_ENCRYPTION_KEY_V1="$(openssl rand -base64 32)"
+          export ERP_BANK_ACCOUNT_FINGERPRINT_KEY="$(openssl rand -base64 32)"
+          echo "::add-mask::$ERP_BANK_ACCOUNT_ENCRYPTION_KEY_V1"
+          echo "::add-mask::$ERP_BANK_ACCOUNT_FINGERPRINT_KEY"
           uv run --frozen python -m yihe_api.cli seed-dev
           uv run --frozen python -m yihe_api.cli seed-dev
           uv run --frozen python -m yihe_api.cli seed-reset

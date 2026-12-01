@@ -40,6 +40,11 @@ class Field(StrEnum):
     SPU_COUNT = "spu_count"
     SKU_COUNT = "sku_count"
     IMPORT_RESULT = "import_result"
+    BANK_LAST4 = "last4"
+    BANK_FINGERPRINT_PREFIX = "fingerprint_prefix"
+    BANK_OPENING_BALANCE = "opening_balance"
+    BANK_OPENING_DATE = "opening_balance_date"
+    BANK_AS_OF_DATE = "as_of_date"
     WAREHOUSE_CODE = "warehouse_code"
     WAREHOUSE_TYPE = "warehouse_type"
     WAREHOUSE_RECEIPT = "allow_receipt"
@@ -120,6 +125,26 @@ def permission_codes(values: Iterable[str]) -> list[str]:
 
 
 def validate(field: Field, value: object) -> AuditValue:
+    if field == Field.BANK_LAST4 and isinstance(value, str) and len(value) in (0, 4):
+        return value
+    if (
+        field == Field.BANK_FINGERPRINT_PREFIX
+        and isinstance(value, str)
+        and re.fullmatch(r"[a-f0-9]{12}", value)
+    ):
+        return value
+    if (
+        field == Field.BANK_OPENING_BALANCE
+        and isinstance(value, str)
+        and re.fullmatch(r"-?[0-9]{1,16}\.[0-9]{2}", value)
+    ):
+        return value
+    if (
+        field in {Field.BANK_AS_OF_DATE, Field.BANK_OPENING_DATE}
+        and isinstance(value, str)
+        and re.fullmatch(r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?", value)
+    ):
+        return value
     if field == Field.WAREHOUSE_CODE and isinstance(value, str) and 0 < len(value) <= 32:
         return value
     if field in {Field.KEY_HASH, Field.REQUEST_HASH, Field.PREVIEW_HASH} and isinstance(value, str):

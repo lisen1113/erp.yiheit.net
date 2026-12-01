@@ -1,9 +1,10 @@
 """Run on a migrated, dedicated PostgreSQL database."""
 
+import base64
 import json
 import os
 import smtplib
-from secrets import token_urlsafe
+from secrets import token_bytes, token_urlsafe
 
 import boto3
 import pytest
@@ -13,6 +14,7 @@ from yihe_api.audit.models import AuditLog
 from yihe_api.audit.service import Category, Source, audit_change
 from yihe_api.auth.models import Employee, User
 from yihe_api.auth.router import session_factory
+from yihe_api.bank_accounts.models import CompanyBankAccount
 from yihe_api.db.models import Company
 from yihe_api.dev_seed import COMPANY_ID, EPOCH, PEOPLE, seed_id
 from yihe_api.master_data.customer_models import CustomerProfile
@@ -22,6 +24,7 @@ from yihe_api.product_categories.models import ProductCategory
 from yihe_api.products.models import ProductBrand, ProductSKU, ProductSPU, ProductUnit
 from yihe_api.rbac.models import Permission, Role, RolePermission, UserRole
 from yihe_api.rbac.policy import (
+    BANK_ACCOUNT_GRANTS,
     CATEGORY_GRANTS,
     CUSTOMER_GRANTS,
     PARTNER_GRANTS,
@@ -51,6 +54,7 @@ def snapshot():
                 SupplierProfile,
                 ProductCategory,
                 Warehouse,
+                CompanyBankAccount,
                 ProductBrand,
                 ProductUnit,
                 ProductSPU,
@@ -68,6 +72,8 @@ def snapshot():
 
 
 def test_dev_seed_repeat_reset_repeat_and_remote_isolation(monkeypatch, capsys):
+    for suffix in ("ENCRYPTION_KEY_V1", "FINGERPRINT_KEY"):
+        monkeypatch.setenv(f"ERP_BANK_ACCOUNT_{suffix}", base64.b64encode(token_bytes(32)).decode())
     monkeypatch.setenv("ERP_ENV", "test")
     monkeypatch.setenv("ERP_SEED_TEST_DB_HOST", os.environ["POSTGRES_HOST"])
     monkeypatch.setenv("ERP_SEED_DEFAULT_PASSWORD", token_urlsafe(24))
@@ -99,6 +105,7 @@ def test_dev_seed_repeat_reset_repeat_and_remote_isolation(monkeypatch, capsys):
         "supplier_profile": 5,
         "product_category": 23,
         "warehouse": 5,
+        "company_bank_account": 2,
         "product_brand": 1,
         "product_unit": 1,
         "product_spu": 14,
@@ -120,10 +127,18 @@ def test_dev_seed_repeat_reset_repeat_and_remote_isolation(monkeypatch, capsys):
             | CATEGORY_GRANTS.get(code, set())
             | PRODUCT_GRANTS.get(code, set())
             | WAREHOUSE_GRANTS.get(code, set())
+            | BANK_ACCOUNT_GRANTS.get(code, set())
         )
         for code, role in SYSTEM_ROLES.items()
     )
     with session_factory()() as db:
+        bank_rows = list(db.scalars(select(CompanyBankAccount)))
+        assert all(
+            row.is_synthetic and row.id == seed_id("company_bank_account", row.account_code)
+            for row in bank_rows
+        )
+        assert sum(row.is_default_receipt for row in bank_rows) == 1
+        assert sum(row.is_default_payment for row in bank_rows) == 1
         warehouse_rows = list(db.scalars(select(Warehouse)))
         assert len(warehouse_rows) == 5
         assert all(
