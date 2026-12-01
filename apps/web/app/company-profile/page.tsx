@@ -115,7 +115,7 @@ export default function CompanyProfile() {
       })}>退出</Button></Space>
       {([[controlled, "公司登记资料"], [ordinary, "联系与办公资料"]] as const).map(([fields, title]) =>
         <Descriptions key={String(title)} title={String(title)} bordered items={Object.entries(fields).map(([key, label]) =>
-          ({key, label, children: profile[key as Field] ?? "—"}))} />)}
+          ({key, label: String(label), children: profile[key as Field] ?? "—"}))} />)}
       <Card title="默认收款账户">{profile.default_receipt
         ? [profile.default_receipt.account_name, profile.default_receipt.bank_name, profile.default_receipt.masked_account_no].join(" · ")
         : "尚未设置"}</Card>
