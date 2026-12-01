@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, Card, Descriptions, Form, Input, Space, Typography } from "antd";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { components } from "@yihe/contracts";
 import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
@@ -116,7 +117,8 @@ export default function CompanyProfile() {
       {([[controlled, "公司登记资料"], [ordinary, "联系与办公资料"]] as const).map(([fields, title]) =>
         <Descriptions key={String(title)} title={String(title)} bordered items={Object.entries(fields).map(([key, label]) =>
           ({key, label: String(label), children: profile[key as Field] ?? "—"}))} />)}
-      <Card title="默认收款账户">{profile.default_receipt
+      <Card title="默认收款账户" extra={can("bank_account.default.set") &&
+        <Link href="/company-bank-accounts">前往银行账户管理切换</Link>}>{profile.default_receipt
         ? [profile.default_receipt.account_name, profile.default_receipt.bank_name, profile.default_receipt.masked_account_no].join(" · ")
         : "尚未设置"}</Card>
       {editor && <Card title={typeof editor === "object" ? (editor.action === "approve" ? "批准变更" : "驳回变更") : "填写公司资料"}
