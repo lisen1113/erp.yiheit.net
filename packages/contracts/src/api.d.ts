@@ -2253,6 +2253,8 @@ export interface components {
              * @default false
              */
             failed: boolean;
+            /** Error Code */
+            error_code?: string | null;
             /** Remaining */
             remaining: number;
             /** From Version */

@@ -61,6 +61,7 @@ class Field(StrEnum):
     PROFILE_TELEPHONE = "telephone"
     PROFILE_WEBSITE = "website"
     PROFILE_REASON_SHA256 = "profile_reason_sha256"
+    BANK_ROTATION_ERROR_CODE = "bank_rotation_error_code"
     BANK_KEY_SOURCE_VERSION = "bank_key_source_version"
     BANK_KEY_TARGET_VERSION = "bank_key_target_version"
     WAREHOUSE_CODE = "warehouse_code"
@@ -168,6 +169,8 @@ def validate(field: Field, value: object) -> AuditValue:
             return value
     elif field.name.startswith("PROFILE_") and isinstance(value, str) and len(value) <= 500:
         return value
+    if field == Field.BANK_ROTATION_ERROR_CODE and value == "BANK_KEY_ROTATION_BATCH_FAILED":
+        return "BANK_KEY_ROTATION_BATCH_FAILED"
     if field in {Field.BANK_KEY_SOURCE_VERSION, Field.BANK_KEY_TARGET_VERSION}:
         if isinstance(value, str) and re.fullmatch(r"v[1-9][0-9]{0,6}", value):
             return value

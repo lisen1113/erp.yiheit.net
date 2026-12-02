@@ -46,6 +46,7 @@ class BankRotationResult(BaseModel):
     snapshot_ids: tuple[UUID, ...] = ()
     change_request_ids: tuple[UUID, ...] = ()
     failed: bool = False
+    error_code: str | None = None
     remaining: int
     from_version: str
     target_version: str
@@ -97,7 +98,13 @@ def rotate(
     target = active_key_version()
     batch_id = uuid4()
 
-    def log(action: str, count: int = 0, *, account_id: UUID | None = None) -> None:
+    def log(
+        action: str,
+        count: int = 0,
+        *,
+        account_id: UUID | None = None,
+        error_code: str | None = None,
+    ) -> None:
         audit_change(
             db,
             request=request,
@@ -110,6 +117,7 @@ def rotate(
             metadata={
                 "related_id": batch_id,
                 "item_count": count,
+                "bank_rotation_error_code": error_code,
                 "bank_key_source_version": payload.from_version,
                 "bank_key_target_version": target,
             },
@@ -121,11 +129,13 @@ def rotate(
             db, actor.company_id, payload.from_version, target, limit=payload.limit
         )
     except (ValueError, RuntimeError, InvalidTag):
-        log("bank_key_rotation.failed")
+        error_code = "BANK_KEY_ROTATION_BATCH_FAILED"
+        log("bank_key_rotation.failed", error_code=error_code)
         db.commit()
         return BankRotationResult(
             batch_id=batch_id,
             failed=True,
+            error_code=error_code,
             from_version=payload.from_version,
             target_version=target,
             remaining=pending(db, actor.company_id, target).get(payload.from_version, 0),

@@ -30646,6 +30646,17 @@
             "title": "Failed",
             "default": false
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
           "remaining": {
             "type": "integer",
             "title": "Remaining"
