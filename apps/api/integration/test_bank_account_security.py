@@ -161,6 +161,29 @@ def test_rotation_permissions_and_distinct_management_views(auth_env, key_versio
         success = client.post(rotation, headers=headers, json={"from_version": "v1", "limit": 2})
         assert success.status_code == 200, success.text
         assert len(success.json()["account_ids"]) == 2 and success.json()["remaining"] == 3
+        with session_factory().begin() as db:
+            pending = list(
+                db.scalars(
+                    select(CompanyBankAccount)
+                    .where(
+                        CompanyBankAccount.company_id == company,
+                        CompanyBankAccount.encryption_key_version == "v1",
+                    )
+                    .order_by(CompanyBankAccount.id)
+                )
+            )
+            bad_id = pending[-1].id
+            original = pending[-1].account_no_encrypted
+            pending[-1].account_no_encrypted = b"invalid test ciphertext"
+        failed = client.post(rotation, headers=headers, json={"from_version": "v1", "limit": 3})
+        assert failed.status_code == 200, failed.text
+        assert failed.json()["error_code"] == "BANK_KEY_ROTATION_BATCH_FAILED"
+        assert failed.json()["remaining"] == 3 and failed.json()["account_ids"] == []
+        with session_factory().begin() as db:
+            db.get_one(CompanyBankAccount, bad_id).account_no_encrypted = original
+        retried = client.post(rotation, headers=headers, json={"from_version": "v1", "limit": 3})
+        assert retried.status_code == 200, retried.text
+        assert len(retried.json()["account_ids"]) == 3 and retried.json()["remaining"] == 0
         for _ in range(2):
             assert client.get("/api/v1/company-profile", headers=headers).status_code == 200
         for index, id in enumerate(accounts):
