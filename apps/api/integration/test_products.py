@@ -317,19 +317,26 @@ def test_existing_spu_and_stale_category(catalog):
     assert result["existing_spu_skus"] == 1 and result["new_spus"] == 0, result
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
+    change = {
+        "version_no": 2,
+        "attribute_schema": {
+            "type": "object",
+            "properties": {"capacity": {"type": "integer", "minimum": 2}},
+            "required": ["capacity"],
+        },
+    }
+    preview = client.post(
+        f"{CAT}/{cat}/impact-preview",
+        headers=maker,
+        json=change | {"action": "schema"},
+    )
+    assert preview.status_code == 200, preview.text
     changed = write(
         client,
         maker,
         "PATCH",
         f"{CAT}/{cat}",
-        {
-            "version_no": 2,
-            "attribute_schema": {
-                "type": "object",
-                "properties": {"capacity": {"type": "integer", "minimum": 2}},
-                "required": ["capacity"],
-            },
-        },
+        change | {"impact_fingerprint": preview.json()["fingerprint"]},
     )
     assert changed.status_code == 200
     response = batch_action(client, maker, id, "commit", 3)

@@ -294,16 +294,21 @@ def test_category_impact_preview_preserves_tree_and_unknown_facts(users):  # noq
 
 
 def test_root_category_cannot_exactly_match_brand(users):  # noqa: F811
-    client, identities, _ = users
+    from yihe_api.products.models import ProductBrand
+
+    client, identities, company = users
     headers = identities["admin"][1]
-    brand = write(
-        client,
-        headers,
-        "POST",
-        "/api/v1/products/brands",
-        {"code": "T021-BRAND", "name": "Synthetic Brand"},
-    )
-    assert brand.status_code == 201, brand.text
+    actor = uuid4()
+    with session_factory().begin() as db:
+        db.add(
+            ProductBrand(
+                company_id=company,
+                code="T021-BRAND",
+                name="Synthetic Brand",
+                created_by=actor,
+                updated_by=actor,
+            )
+        )
     blocked = write(
         client,
         headers,
