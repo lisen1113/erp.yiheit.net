@@ -22,6 +22,7 @@ from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Operation, Success
 from yihe_api.master_data.router import Idempotency, dispatch
 from yihe_api.master_data.schemas import normalize_tax_no
+from yihe_api.product_categories.imports import actor_for
 from yihe_api.rbac.policy import assert_separation_of_duties
 from yihe_api.rbac.router import Current
 
@@ -273,11 +274,23 @@ def change_view(row: CompanyProfileChange, company: Company) -> CompanyProfileCh
 
 
 @router.get("", operation_id="getCompanyProfile")
-def detail(db: DB, principal: Current, response: Response) -> ProfileView:
+def detail(db: DB, principal: Current, response: Response, request: Request) -> ProfileView:
     principal.require("company.profile.view", company=True)
     row = load_company(db, principal.user.company_id)
     default = default_receipt_business_display(db, row.id)
     account_id, display = default if default else (None, None)
+    if account_id is not None:
+        audit_change(
+            db,
+            request=request,
+            actor=actor_for(request),
+            company_id=row.id,
+            category=Category.MASTER_DATA,
+            entity_id=account_id,
+            entity_type="company_bank_account",
+            action="company_profile.bank_display",
+        )
+        db.commit()
     response.headers["Cache-Control"] = "no-store, private"
     receipt = DefaultReceipt.model_validate(display) if display else None
     fields = ProfileView.model_fields.keys() - {"default_receipt", "default_bank_account_id"}

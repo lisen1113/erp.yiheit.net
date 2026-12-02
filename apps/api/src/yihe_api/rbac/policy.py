@@ -132,6 +132,8 @@ WAREHOUSE_GRANTS = {
     ),
 }
 HIGH_PERMISSIONS = SOD_ACTIONS | {
+    "bank_account.key_rotation.view",
+    "bank_account.key_rotation.execute",
     PARTNER_FULL,
     USER_MANAGE,
     ROLE_MANAGE,

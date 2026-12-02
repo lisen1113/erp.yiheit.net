@@ -28,6 +28,11 @@ export default function CompanyBankAccounts() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const pending = useRef<{signature: string; request: ReturnType<typeof createIdempotentOperation>} | null>(null);
+  const [security, setSecurity] = useState<components["schemas"]["BankKeyStatus"]>();
+  const [rotation, setRotation] = useState<components["schemas"]["BankRotationResult"]>();
+  const [history, setHistory] = useState<components["schemas"]["BankAccountSecurityStatus"]>();
+  const [rotating, setRotating] = useState(false);
+  const securityPath = "/api/v1/bank-account-security";
   const headers = () => ({...auth.authorization(), "Content-Type": "application/json"});
   const can = (action: string) => !!grants && permissionState(grants, "bank_account." + action) === "allowed";
   const fail = (error: unknown) => setError(error instanceof Error ? error.message : "操作失败。");
@@ -97,6 +102,24 @@ export default function CompanyBankAccounts() {
     } catch (e) {fail(e);} finally {setSaving(false);}
   }
 
+  async function loadSecurity() {
+    setSecurity((await apiRequest<components["schemas"]["BankKeyStatus"]>(
+      `${securityPath}/rotation`, {headers: headers()},
+    )).data);
+  }
+
+  async function rotate(fromVersion: string) {
+    setRotating(true);
+    try {
+      const result = await apiRequest<components["schemas"]["BankRotationResult"]>(
+        `${securityPath}/rotation`, {method: "POST", headers: headers(),
+          body: JSON.stringify({from_version: fromVersion})},
+      );
+      setRotation(result.data);
+      await loadSecurity();
+    } catch (e) {fail(e);} finally {setRotating(false);}
+  }
+
   return <main>
     <Typography.Title level={2}>银行账户管理</Typography.Title>
     {error && <Alert type="error" showIcon message={error} />}
@@ -111,9 +134,30 @@ export default function CompanyBankAccounts() {
       <Space wrap>
         {can("create") && <Button type="primary" onClick={() => open({action: "create", title: "新建银行账户"})}>新建银行账户</Button>}
         <Button onClick={() => void auth.logout().catch(fail).finally(() => {
-          setGrants(undefined); setRows([]); setPanel(undefined); setChanges(undefined); setRevealed(undefined); pending.current = null;
+          setGrants(undefined); setSecurity(undefined); setRotation(undefined); setHistory(undefined); setRows([]); setPanel(undefined); setChanges(undefined); setRevealed(undefined); pending.current = null;
         })}>退出</Button>
       </Space>
+      {can("key_rotation.view") && <Button onClick={() => void loadSecurity().catch(fail)}>密钥状态</Button>}
+      {security && can("key_rotation.view") && <Card title="银行账户密钥轮换">
+        <p>当前密钥版本 {security.active_version}</p>
+        {Object.entries(security.remaining).map(([version, count]) => <Space key={version}>
+          <span>{version} 待升级 {count} 条</span>
+          {can("key_rotation.execute") && <Button loading={rotating} onClick={() => void rotate(version)}>
+            执行一批重新加密
+          </Button>}
+        </Space>)}
+        {rotation && <Alert type={rotation.failed ? "error" : "success"}
+          message={rotation.failed ? "本批失败，已回滚。" :
+            `已处理 ${rotation.account_ids.length + rotation.snapshot_ids.length + rotation.change_request_ids.length} 条，剩余 ${rotation.remaining} 条`} />}
+      </Card>}
+      {history && can("key_rotation.view") && <Card title="安全历史">
+        <Button onClick={() => setHistory(undefined)}>关闭历史</Button>
+        <p>版本 {history.version} {history.active ? "当前写入版本" : "待升级"}</p>
+        <p>最近轮换 {history.last_rotation_at ?? "尚无记录"}</p>
+        {history.history.map(row => <p key={row.trace_id + row.action + row.created_at}>
+          {row.created_at} {row.action} {row.outcome} {row.actor_user_id} {row.trace_id}
+        </p>)}
+      </Card>}
       <Table<Account> rowKey="id" dataSource={rows} pagination={false} columns={[
         {title: "账户编码", dataIndex: "account_code"}, {title: "账户名称", dataIndex: "account_name"},
         {title: "银行", dataIndex: "bank_name"}, {title: "脱敏账号", dataIndex: "masked_account_no"},
@@ -131,6 +175,9 @@ export default function CompanyBankAccounts() {
             <Button onClick={() => open({action: "set-default-receipt", title: "设为默认收款账户", account})}>默认收款</Button>
             <Button onClick={() => open({action: "set-default-payment", title: "设为默认付款账户", account})}>默认付款</Button>
           </>}
+          {can("key_rotation.view") && <Button onClick={() => void apiRequest<components["schemas"]["BankAccountSecurityStatus"]>(
+            `${securityPath}/accounts/${account.id}/history`, {headers: headers()},
+          ).then(result => setHistory(result.data)).catch(fail)}>安全历史</Button>}
           {can("view_full") && <Button onClick={() => void reveal(account)}>查看完整账号</Button>}
           {can("change.request") && <Button onClick={() => open({action: "request-number-change", title: "申请变更账号", account})}>变更账号</Button>}
           {can("opening_balance.set") && !account.is_active && !account.opening_balance_date && <Button onClick={() => open({
