@@ -131,6 +131,7 @@ def rotate(
     except (ValueError, RuntimeError, InvalidTag):
         error_code = "BANK_KEY_ROTATION_BATCH_FAILED"
         log("bank_key_rotation.failed", error_code=error_code)
+        remaining = pending(db, actor.company_id, target).get(payload.from_version, 0)
         db.commit()
         return BankRotationResult(
             batch_id=batch_id,
@@ -138,7 +139,7 @@ def rotate(
             error_code=error_code,
             from_version=payload.from_version,
             target_version=target,
-            remaining=pending(db, actor.company_id, target).get(payload.from_version, 0),
+            remaining=remaining,
         )
     remaining = pending(db, actor.company_id, target).get(payload.from_version, 0)
     log(
