@@ -50,6 +50,7 @@ class Create(BaseModel):
 class Version(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     version_no: int = Field(ge=1)
+    impact_fingerprint: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
 
 class Update(Version):
@@ -491,7 +492,7 @@ def change(
             row.parent_id = payload.parent_id
         elif isinstance(payload, Update):
             values = payload.model_dump(
-                exclude_unset=True, exclude={"version_no", "attribute_schema"}
+                exclude_unset=True, exclude={"version_no", "attribute_schema", "impact_fingerprint"}
             )
             if any(values.get(field, True) is None for field in ("name", "sort_order")):
                 raise FinalFailure(ErrorCode.VALIDATION_ERROR)
@@ -501,7 +502,21 @@ def change(
                 assert_root_is_not_brand(tx, actor.company_id, row.name)
             if "name" in values:
                 row.normalized_name = normalize_identity(row.name, 300, fold=True)
-            if payload.attribute_schema is not None:
+            if (
+                payload.attribute_schema is not None
+                and payload.attribute_schema != row.attribute_schema
+            ):
+                impact = analyze_category_impact(
+                    tx,
+                    rows,
+                    row,
+                    "schema",
+                    proposed_schema=payload.attribute_schema,
+                )
+                if impact.incompatible_skus:
+                    raise FinalFailure(ErrorCode.PRODUCT_ATTRIBUTES_INVALID)
+                if payload.impact_fingerprint != impact.fingerprint:
+                    raise FinalFailure(ErrorCode.VERSION_CONFLICT)
                 update_schema(tx, request, actor, row, payload.attribute_schema)
         else:
             if action == "disable" and any(
@@ -514,6 +529,8 @@ def change(
                 impact = analyze_category_impact(tx, rows, row, "disable")
                 if impact.affected_spu_count:
                     raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+                if payload.impact_fingerprint != impact.fingerprint:
+                    raise FinalFailure(ErrorCode.VERSION_CONFLICT)
             if action == "enable" and row.parent_id is not None:
                 assert_category_can_gain_child(tx, actor.company_id, row.parent_id)
             row.is_active = action == "enable"
@@ -620,7 +637,7 @@ def impact_preview(
 class MoveReview(Version):
     parent_id: UUID | None
     fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
-    reason: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_.:/-]+$")
 
 
 @router.post("/{id}/move-review", operation_id="reviewProductCategoryMove", status_code=201)
@@ -655,7 +672,7 @@ def review_move(
                 "preview_hash": result.fingerprint,
                 "item_count": result.affected_sku_count,
             },
-            reason="category_move_review",
+            reason=payload.reason,
         )
         tx.flush()
         return Success("category_move_review", event.id, status_code=201)

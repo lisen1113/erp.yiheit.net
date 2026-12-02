@@ -14825,7 +14825,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Version"
+                "$ref": "#/components/schemas/yihe_api__product_categories__router__Version"
               }
             }
           }
@@ -15037,7 +15037,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Version"
+                "$ref": "#/components/schemas/yihe_api__product_categories__router__Version"
               }
             }
           }
@@ -25295,7 +25295,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Version"
+                "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Version"
               }
             }
           }
@@ -25507,7 +25507,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Version"
+                "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Version"
               }
             }
           }
@@ -26370,7 +26370,7 @@
               "schema": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/Version"
+                    "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Version"
                   },
                   {
                     "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Reject"
@@ -26600,7 +26600,7 @@
               "schema": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/Version"
+                    "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Version"
                   },
                   {
                     "$ref": "#/components/schemas/yihe_api__bank_accounts__router__Reject"
@@ -29934,7 +29934,7 @@
               "schema": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/Version"
+                    "$ref": "#/components/schemas/yihe_api__company_profile__router__Version"
                   },
                   {
                     "$ref": "#/components/schemas/yihe_api__company_profile__router__Reject"
@@ -30154,7 +30154,7 @@
               "schema": {
                 "anyOf": [
                   {
-                    "$ref": "#/components/schemas/Version"
+                    "$ref": "#/components/schemas/yihe_api__company_profile__router__Version"
                   },
                   {
                     "$ref": "#/components/schemas/yihe_api__company_profile__router__Reject"
@@ -32996,6 +32996,18 @@
             "minimum": 1.0,
             "title": "Version No"
           },
+          "impact_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Fingerprint"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -33314,6 +33326,18 @@
             "minimum": 1.0,
             "title": "Version No"
           },
+          "impact_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Fingerprint"
+          },
           "review_id": {
             "anyOf": [
               {
@@ -33354,6 +33378,18 @@
             "minimum": 1.0,
             "title": "Version No"
           },
+          "impact_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Fingerprint"
+          },
           "parent_id": {
             "anyOf": [
               {
@@ -33375,6 +33411,7 @@
             "type": "string",
             "maxLength": 100,
             "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:/-]+$",
             "title": "Reason"
           }
         },
@@ -36746,6 +36783,18 @@
             "minimum": 1.0,
             "title": "Version No"
           },
+          "impact_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Fingerprint"
+          },
           "name": {
             "anyOf": [
               {
@@ -36961,21 +37010,6 @@
           "version_no"
         ],
         "title": "UserView"
-      },
-      "Version": {
-        "properties": {
-          "version_no": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Version No"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "version_no"
-        ],
-        "title": "Version"
       },
       "VersionInput": {
         "properties": {
@@ -37594,6 +37628,21 @@
         ],
         "title": "Reject"
       },
+      "yihe_api__bank_accounts__router__Version": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no"
+        ],
+        "title": "Version"
+      },
       "yihe_api__company_profile__router__Reject": {
         "properties": {
           "version_no": {
@@ -37615,6 +37664,48 @@
           "reason"
         ],
         "title": "Reject"
+      },
+      "yihe_api__company_profile__router__Version": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no"
+        ],
+        "title": "Version"
+      },
+      "yihe_api__product_categories__router__Version": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "impact_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Fingerprint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_no"
+        ],
+        "title": "Version"
       },
       "yihe_api__products__imports__Reject": {
         "properties": {

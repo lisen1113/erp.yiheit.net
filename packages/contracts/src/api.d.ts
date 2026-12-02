@@ -2952,6 +2952,8 @@ export interface components {
         ImpactPreview: {
             /** Version No */
             version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
             /**
              * Action
              * @enum {string}
@@ -3058,6 +3060,8 @@ export interface components {
         Move: {
             /** Version No */
             version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
             /** Review Id */
             review_id?: string | null;
             /** Parent Id */
@@ -3067,6 +3071,8 @@ export interface components {
         MoveReview: {
             /** Version No */
             version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
             /** Parent Id */
             parent_id: string | null;
             /** Fingerprint */
@@ -4093,6 +4099,8 @@ export interface components {
         Update: {
             /** Version No */
             version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
             /** Name */
             name?: string | null;
             /** Sort Order */
@@ -4177,11 +4185,6 @@ export interface components {
             mfa_required: boolean;
             /** Mfa Enabled */
             mfa_enabled: boolean;
-            /** Version No */
-            version_no: number;
-        };
-        /** Version */
-        Version: {
             /** Version No */
             version_no: number;
         };
@@ -4361,12 +4364,29 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Version */
+        yihe_api__bank_accounts__router__Version: {
+            /** Version No */
+            version_no: number;
+        };
         /** Reject */
         yihe_api__company_profile__router__Reject: {
             /** Version No */
             version_no: number;
             /** Reason */
             reason: string;
+        };
+        /** Version */
+        yihe_api__company_profile__router__Version: {
+            /** Version No */
+            version_no: number;
+        };
+        /** Version */
+        yihe_api__product_categories__router__Version: {
+            /** Version No */
+            version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
         };
         /** Reject */
         yihe_api__products__imports__Reject: {
@@ -13071,7 +13091,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__product_categories__router__Version"];
             };
         };
         responses: {
@@ -13198,7 +13218,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__product_categories__router__Version"];
             };
         };
         responses: {
@@ -19443,7 +19463,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"];
             };
         };
         responses: {
@@ -19570,7 +19590,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"];
             };
         };
         responses: {
@@ -20073,7 +20093,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
             };
         };
         responses: {
@@ -20201,7 +20221,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
             };
         };
         responses: {
@@ -22181,7 +22201,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__company_profile__router__Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
             };
         };
         responses: {
@@ -22308,7 +22328,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__company_profile__router__Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
             };
         };
         responses: {

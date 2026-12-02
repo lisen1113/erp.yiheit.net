@@ -69,6 +69,7 @@ export default function ProductCategories() {
     action: "move" | "disable" | "schema";
     payload: {parent_id?: string | null; attribute_schema?: Schema};
     report: components["schemas"]["CategoryImpact"];
+    deferredEdit?: object;
   }>();
   const [moveParent, setMoveParent] = useState<string>();
   const [form] = Form.useForm<Editor>();
@@ -87,6 +88,7 @@ export default function ProductCategories() {
     category: Category,
     action: "move" | "disable" | "schema",
     payload: {parent_id?: string | null; attribute_schema?: Schema} = {},
+    deferredEdit?: object,
   ) {
     setImpact(undefined);
     try {
@@ -96,7 +98,7 @@ export default function ProductCategories() {
           body: JSON.stringify({action, version_no: category.version_no, ...payload}),
         },
       );
-      setImpact({category, action, payload, report: result.data});
+      setImpact({category, action, payload, report: result.data, deferredEdit});
     } catch (e) {fail(e);}
   }
 
@@ -174,7 +176,12 @@ export default function ProductCategories() {
       const shared = { name: values.name, sort_order: values.sort_order, description: values.description ?? null };
       const definition = can("schema.manage") ? { attribute_schema: design(values) } : {};
       if (selected) {
-        await command(`${endpoint}/${selected.id}`, "PATCH", { ...shared, ...definition, version_no: selected.version_no });
+        const versioned = {...shared, ...definition, version_no: selected.version_no};
+        if (definition.attribute_schema && JSON.stringify(definition.attribute_schema) !== JSON.stringify(selected.attribute_schema)) {
+          await previewImpact(selected, "schema", {attribute_schema: definition.attribute_schema}, versioned);
+        } else {
+          await command(`${endpoint}/${selected.id}`, "PATCH", versioned);
+        }
       } else {
         await command(endpoint, "POST", { ...shared, ...definition, code: values.code, parent_id: values.parent_id ?? null });
       }
@@ -282,7 +289,7 @@ export default function ProductCategories() {
         {Object.entries(impact.report.schema_compatibility).map(([id, status]) => <p key={id}>{id} {status}</p>)}
         {impact.report.blockers.length > 0 && <Alert type="error" showIcon message={impact.report.blockers.join("、")} />}
         {impact.report.blockers.length === 0 && impact.action === "disable" && <Button onClick={() => {
-          void command(`${endpoint}/${impact.category.id}/disable`, "POST", {version_no: impact.category.version_no});
+          void command(`${endpoint}/${impact.category.id}/disable`, "POST", {version_no: impact.category.version_no, impact_fingerprint: impact.report.fingerprint});
           setImpact(undefined);
         }}>确认停用</Button>}
         {impact.report.blockers.length === 0 && impact.action === "move" && impact.report.affected_spu_count === 0 &&
@@ -297,6 +304,13 @@ export default function ProductCategories() {
               return command(`${base}/move`, "POST", {...payload, review_id: receipt.resource_id});
             }).then(() => setImpact(undefined)).catch(fail);
           }}>审查并确认移动</Button>}
+        {impact.report.blockers.length === 0 && impact.action === "schema" && impact.deferredEdit &&
+          <Button onClick={() => {
+            void command(`${endpoint}/${impact.category.id}`, "PATCH", {
+              ...impact.deferredEdit, impact_fingerprint: impact.report.fingerprint,
+            });
+            setImpact(undefined);
+          }}>确认属性变更</Button>}
         <Button onClick={() => setImpact(undefined)}>关闭</Button>
       </Card>}
       {editing && <Card title={selected ? "编辑分类与属性" : "新建分类"}>

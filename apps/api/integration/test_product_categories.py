@@ -194,14 +194,17 @@ def test_concurrent_create_move_and_schema_update(users):  # noqa: F811
         moves.append(payload | {"review_id": review.json()["resource_id"]})
     moved = race("POST", f"{PATH}/{child}/move", moves)
     assert sorted(response.status_code for response in moved) == [200, 409]
-    response = race(
-        "PATCH",
-        f"{PATH}/{root}",
-        [
-            {"version_no": 1, "attribute_schema": schema("term", {"type": "integer"})},
-            {"version_no": 1, "attribute_schema": schema("range", {"type": "string"})},
-        ],
-    )
+    edits = []
+    for proposed in (schema("term", {"type": "integer"}), schema("range", {"type": "string"})):
+        payload = {"version_no": 1, "attribute_schema": proposed}
+        preview = client.post(
+            f"{PATH}/{root}/impact-preview",
+            headers=headers,
+            json=payload | {"action": "schema"},
+        )
+        assert preview.status_code == 200, preview.text
+        edits.append(payload | {"impact_fingerprint": preview.json()["fingerprint"]})
+    response = race("PATCH", f"{PATH}/{root}", edits)
     assert sorted(item.status_code for item in response) == [200, 409]
     assert client.get(f"{PATH}/{root}", headers=headers).json()["schema_version"] == 2
     with session_factory()() as db:
