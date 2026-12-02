@@ -46,6 +46,11 @@ def test_active_key_and_unknown_version(key_versions):
 
 
 def test_rotation_snapshot_and_retirement(auth_env, key_versions):  # noqa: F811
+    for version in ("V101", "V102"):
+        key_versions.setenv(
+            f"ERP_BANK_ACCOUNT_ENCRYPTION_KEY_{version}", base64.b64encode(token_bytes(32)).decode()
+        )
+    key_versions.setenv("ERP_BANK_ACCOUNT_ACTIVE_KEY_VERSION", "v101")
     id, actor = uuid4(), uuid4()
     with session_factory().begin() as db:
         company = create_company(db)
@@ -83,16 +88,16 @@ def test_rotation_snapshot_and_retirement(auth_env, key_versions):  # noqa: F811
             render_bank_account_snapshot(db, company, snapshot_id).account_name
             == "Synthetic account"
         )
-    key_versions.setenv("ERP_BANK_ACCOUNT_ACTIVE_KEY_VERSION", "v2")
+    key_versions.setenv("ERP_BANK_ACCOUNT_ACTIVE_KEY_VERSION", "v102")
     with session_factory().begin() as db:
-        first = reencrypt_bank_accounts(db, company, "v1", "v2", limit=1)
+        first = reencrypt_bank_accounts(db, company, "v101", "v102", limit=1)
         assert first.accounts == (id,) and not first.snapshots
         with pytest.raises(ValueError):
-            assert_key_version_can_retire(db, "v1")
-        second = reencrypt_bank_accounts(db, company, "v1", "v2", limit=1)
+            assert_key_version_can_retire(db, "v101")
+        second = reencrypt_bank_accounts(db, company, "v101", "v102", limit=1)
         assert second.snapshots == (snapshot_id,)
-        assert_key_version_can_retire(db, "v1")
-        assert not reencrypt_bank_accounts(db, company, "v1", "v2").accounts
+        assert_key_version_can_retire(db, "v101")
+        assert not reencrypt_bank_accounts(db, company, "v101", "v102").accounts
         row = db.get_one(CompanyBankAccount, id)
         assert (
             row.account_no_fingerprint == number.fingerprint
