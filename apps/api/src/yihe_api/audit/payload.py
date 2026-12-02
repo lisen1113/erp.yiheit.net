@@ -36,6 +36,7 @@ class Field(StrEnum):
     FILE_STATUS = "file_status"
     ADDED_COUNT = "added_count"
     REMOVED_COUNT = "removed_count"
+    CATEGORY_ERROR_CODE = "category_error_code"
     PREVIEW_HASH = "preview_hash"
     SPU_COUNT = "spu_count"
     SKU_COUNT = "sku_count"
@@ -144,6 +145,9 @@ def permission_codes(values: Iterable[str]) -> list[str]:
 
 
 def validate(field: Field, value: object) -> AuditValue:
+    if field == Field.CATEGORY_ERROR_CODE and isinstance(value, str):
+        if re.fullmatch(r"[A-Z][A-Z0-9_]{0,79}", value):
+            return value
     if field == Field.BANK_LAST4 and isinstance(value, str) and len(value) in (0, 4):
         return value
     if (

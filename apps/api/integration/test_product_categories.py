@@ -24,6 +24,73 @@ from yihe_api.product_categories.schema import (
 PATH = "/api/v1/product-categories"
 
 
+@pytest.mark.parametrize(
+    ("version", "active_child", "reason"),
+    [
+        (2, False, "VERSION_CONFLICT"),
+        (1, False, "PREVIEW_STALE"),
+        (1, True, "ACTIVE_CHILDREN"),
+    ],
+)
+def test_disable_rejection_audit(users, version, active_child, reason):  # noqa: F811
+    client, identities, company = users
+    headers = identities["admin"][1]
+    root = write(client, headers, "POST", PATH, {"code": "AUDIT-PARENT", "name": "合成分类"})
+    assert root.status_code == 201
+    id = root.json()["resource_id"]
+    if active_child:
+        child = write(
+            client,
+            headers,
+            "POST",
+            PATH,
+            {
+                "code": "AUDIT-CHILD",
+                "name": "合成子分类",
+                "parent_id": id,
+            },
+        )
+        assert child.status_code == 201
+    rejected = write(client, headers, "POST", f"{PATH}/{id}/disable", {"version_no": version})
+    assert rejected.status_code == 409
+    assert client.get(f"{PATH}/{id}", headers=headers).json()["is_active"] is True
+    with session_factory()() as db:
+        event = db.scalars(
+            select(AuditLog).where(
+                AuditLog.company_id == company,
+                AuditLog.entity_id == UUID(id),
+                AuditLog.action == "product_category.change_rejected",
+            )
+        ).one()
+        assert event.reason == reason
+        assert event.trace_id == rejected.headers["X-Request-ID"]
+        assert event.details["category_error_code"] == rejected.json()["code"]
+
+
+def test_rejection_audit_failure_is_observable(users, monkeypatch):  # noqa: F811
+    from yihe_api.errors import ApiError, ErrorCode
+    from yihe_api.product_categories import router as categories
+
+    client, identities, _ = users
+    headers = identities["admin"][1]
+    created = write(client, headers, "POST", PATH, {"code": "AUDIT-FAIL", "name": "合成分类"})
+    url = f"{PATH}/{created.json()['resource_id']}"
+    key = str(uuid4())
+
+    def fail(*args, **kwargs):
+        raise ApiError(ErrorCode.AUDIT_WRITE_FAILED)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(categories.CategoryRejection, "audit_rejection", fail)
+        response = write(client, headers, "POST", f"{url}/disable", {"version_no": 2}, key)
+        assert response.status_code == 500
+        assert response.json()["code"] == "AUDIT_WRITE_FAILED"
+    response = write(client, headers, "POST", f"{url}/disable", {"version_no": 2}, key)
+    assert response.status_code == 409
+    assert "Idempotency-Replayed" not in response.headers
+    assert client.get(url, headers=headers).json()["is_active"] is True
+
+
 def schema(key, rule):
     return {"type": "object", "properties": {key: rule}, "required": [key]}
 

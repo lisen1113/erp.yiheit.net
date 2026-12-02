@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from unicodedata import normalize
 from uuid import UUID, uuid4
@@ -432,6 +433,45 @@ def update_schema(db: Session, request: Request, actor: Actor, row: Row, schema:
     row.schema_version += 1
 
 
+class CategoryRejection(FinalFailure):
+    def __init__(self, code: ErrorCode, reason: str, category_id: UUID, action: str) -> None:
+        super().__init__(code)
+        self.reason = reason
+        self.category_id = category_id
+        self.action = action
+
+    def audit_rejection(self, db: Session, request: Request, actor: Actor) -> None:
+        audit_change(
+            db,
+            request=request,
+            actor=actor,
+            company_id=actor.company_id,
+            category=Category.MASTER_DATA,
+            entity_type=MODULE,
+            entity_id=self.category_id,
+            action=f"{MODULE}.change_rejected",
+            reason=self.reason,
+            metadata={
+                "idempotency_action": f"{MODULE}.{self.action}",
+                "category_error_code": self.code.value,
+            },
+        )
+
+
+def audited_category_change(
+    work: Callable[[Session, Actor], Success], category_id: UUID, action: str
+) -> Callable[[Session, Actor], Success]:
+    def run(tx: Session, actor: Actor) -> Success:
+        try:
+            return work(tx, actor)
+        except CategoryRejection:
+            raise
+        except FinalFailure as exc:
+            raise CategoryRejection(exc.code, exc.code.value, category_id, action) from exc
+
+    return run
+
+
 def change(
     id: UUID,
     payload: Version,
@@ -448,7 +488,7 @@ def change(
         rows = load(tx, actor.company_id, lock=True)
         row = one(rows, id)
         if row.version_no != payload.version_no:
-            raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+            raise CategoryRejection(ErrorCode.VERSION_CONFLICT, "VERSION_CONFLICT", id, action)
         if isinstance(payload, Move):
             if payload.parent_id and not all(
                 r.is_active for r in lineage(rows, one(rows, payload.parent_id))
@@ -467,7 +507,14 @@ def change(
                 impact.historical_facts == "PRESENT"
                 or "HISTORICAL_FACTS_UNKNOWN" in impact.blockers
             ):
-                raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+                reason = (
+                    "HISTORICAL_TRANSACTIONS"
+                    if impact.historical_facts == "PRESENT"
+                    else "HISTORICAL_FACTS_UNKNOWN"
+                )
+                raise CategoryRejection(
+                    ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED, reason, id, action
+                )
             if "INVALID_DESTINATION_OR_SCHEMA" in impact.blockers:
                 if payload.parent_id and row in lineage(rows, one(rows, payload.parent_id)):
                     raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_CYCLE)
@@ -481,14 +528,16 @@ def change(
                     AuditLog.action == f"{MODULE}.move_reviewed",
                 )
             )
-            if (
-                review is None
-                or review.details.get("preview_hash") != impact.fingerprint
-                or (impact.affected_spu_count and review.actor_user_id == actor.user_id)
-            ):
-                raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+            if review is None or review.details.get("preview_hash") != impact.fingerprint:
+                raise CategoryRejection(ErrorCode.VERSION_CONFLICT, "PREVIEW_STALE", id, action)
+            if impact.affected_spu_count and review.actor_user_id == actor.user_id:
+                raise CategoryRejection(
+                    ErrorCode.VERSION_CONFLICT, "INDEPENDENT_REVIEW_REQUIRED", id, action
+                )
             if impact.incompatible_skus:
-                raise FinalFailure(ErrorCode.PRODUCT_ATTRIBUTES_INVALID)
+                raise CategoryRejection(
+                    ErrorCode.PRODUCT_ATTRIBUTES_INVALID, "INCOMPATIBLE_SKU_ATTRIBUTES", id, action
+                )
             row.parent_id = payload.parent_id
         elif isinstance(payload, Update):
             values = payload.model_dump(
@@ -514,23 +563,35 @@ def change(
                     proposed_schema=payload.attribute_schema,
                 )
                 if impact.incompatible_skus:
-                    raise FinalFailure(ErrorCode.PRODUCT_ATTRIBUTES_INVALID)
+                    raise CategoryRejection(
+                        ErrorCode.PRODUCT_ATTRIBUTES_INVALID,
+                        "INCOMPATIBLE_SKU_ATTRIBUTES",
+                        id,
+                        action,
+                    )
                 if payload.impact_fingerprint != impact.fingerprint:
-                    raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+                    raise CategoryRejection(ErrorCode.VERSION_CONFLICT, "PREVIEW_STALE", id, action)
                 update_schema(tx, request, actor, row, payload.attribute_schema)
         else:
             if action == "disable" and any(
                 r.parent_id == id and r.is_active for r in rows.values()
             ):
-                raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN)
+                raise CategoryRejection(
+                    ErrorCode.PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN, "ACTIVE_CHILDREN", id, action
+                )
             if action == "enable" and any(not r.is_active for r in lineage(rows, row)[:-1]):
                 raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_DISABLED)
             if action == "disable":
                 impact = analyze_category_impact(tx, rows, row, "disable")
                 if impact.affected_spu_count:
-                    raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+                    raise CategoryRejection(
+                        ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED,
+                        "PRODUCT_REFERENCES",
+                        id,
+                        action,
+                    )
                 if payload.impact_fingerprint != impact.fingerprint:
-                    raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+                    raise CategoryRejection(ErrorCode.VERSION_CONFLICT, "PREVIEW_STALE", id, action)
             if action == "enable" and row.parent_id is not None:
                 assert_category_can_gain_child(tx, actor.company_id, row.parent_id)
             row.is_active = action == "enable"
@@ -555,7 +616,7 @@ def change(
         request,
         Operation(f"{MODULE}.{action}", MODULE, id, path),
         projection(payload),
-        work,
+        audited_category_change(work, id, action),
     )
 
 
@@ -655,10 +716,16 @@ def review_move(
         rows = load(tx, actor.company_id, lock=True)
         row = one(rows, id)
         result = analyze_category_impact(tx, rows, row, "move", parent_id=payload.parent_id)
-        if row.version_no != payload.version_no or result.fingerprint != payload.fingerprint:
-            raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+        if row.version_no != payload.version_no:
+            raise CategoryRejection(
+                ErrorCode.VERSION_CONFLICT, "VERSION_CONFLICT", id, "move_review"
+            )
+        if result.fingerprint != payload.fingerprint:
+            raise CategoryRejection(ErrorCode.VERSION_CONFLICT, "PREVIEW_STALE", id, "move_review")
         if result.blockers:
-            raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+            raise CategoryRejection(
+                ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED, result.blockers[0], id, "move_review"
+            )
         event = audit_change(
             tx,
             request=request,
@@ -682,5 +749,5 @@ def review_move(
         request,
         Operation(f"{MODULE}.move_review", MODULE, id, f"{PATH}/{{id}}/move-review"),
         payload.model_dump(mode="json"),
-        work,
+        audited_category_change(work, id, "move_review"),
     )

@@ -471,6 +471,13 @@ def test_referenced_category_impact_and_historical_capture(catalog, monkeypatch)
     assert response.status_code == 200, response.text
     assert response.json()["affected_sku_count"] == 1
     assert "HISTORICAL_FACTS_UNKNOWN" in response.json()["blockers"]
+    move = {"parent_id": None, "version_no": 2}
+    key = str(uuid4())
+    unknown = write(client, maker, "POST", f"{url}/move", move, key)
+    assert unknown.status_code == 409
+    replay = write(client, maker, "POST", f"{url}/move", move, key)
+    assert replay.status_code == 409 and replay.headers["Idempotency-Replayed"] == "true"
+    assert write(client, maker, "POST", f"{url}/disable", {"version_no": 2}).status_code == 409
     monkeypatch.setattr(
         tracking,
         "TRANSACTION_FACT_PROVIDERS",
@@ -515,12 +522,37 @@ def test_referenced_category_impact_and_historical_capture(catalog, monkeypatch)
     assert "capacity" in result.json()["incompatible_skus"][sku]
     assert (
         write(
-            client, maker, "PATCH", url, {"attribute_schema": schema, "version_no": 2}
+            client,
+            maker,
+            "PATCH",
+            url,
+            {"attribute_schema": schema, "version_no": 2, "description": "rollback-sentinel"},
         ).status_code
         == 422
     )
     with session_factory().begin() as db:
         row = db.get_one(ProductCategory, UUID(category))
+        assert row.version_no == 2 and row.parent_id is None
+        assert row.description != "rollback-sentinel"
+        events = list(
+            db.scalars(
+                select(AuditLog).where(
+                    AuditLog.entity_id == row.id,
+                    AuditLog.action == "product_category.change_rejected",
+                )
+            )
+        )
+        assert sorted(event.reason for event in events) == [
+            "HISTORICAL_FACTS_UNKNOWN",
+            "HISTORICAL_TRANSACTIONS",
+            "INCOMPATIBLE_SKU_ATTRIBUTES",
+            "PRODUCT_REFERENCES",
+        ]
+        assert all(event.company_id == row.company_id and event.actor_user_id for event in events)
+        assert all(event.trace_id and event.details["category_error_code"] for event in events)
+        assert all(
+            set(event.details) == {"idempotency_action", "category_error_code"} for event in events
+        )
         snapshot = capture_historical_category(db, row.company_id, UUID(sku))
         row.name = "更新后的分类名"
         db.flush()
