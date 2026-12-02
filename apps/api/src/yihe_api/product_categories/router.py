@@ -12,12 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from yihe_api.audit.models import AuditLog
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
 from yihe_api.db.models import Company
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Operation, Success
 from yihe_api.master_data.router import Idempotency, dispatch
+from yihe_api.product_categories.governance import Action, CategoryImpact, analyze_category_impact
 from yihe_api.product_categories.models import ProductCategory as Row
 from yihe_api.product_categories.schema import (
     Schema,
@@ -26,6 +28,7 @@ from yihe_api.product_categories.schema import (
     validate_attributes,
     validate_schema,
 )
+from yihe_api.products.models import ProductBrand, ProductSPU
 from yihe_api.rbac.policy import Principal
 from yihe_api.rbac.router import Current
 
@@ -57,6 +60,7 @@ class Update(Version):
 
 
 class Move(Version):
+    review_id: UUID | None = None
     parent_id: UUID | None
 
 
@@ -290,12 +294,41 @@ def rebuild(rows: dict[UUID, Row], actor: Actor, changed_id: UUID) -> None:
         raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_SCHEMA_INVALID) from None
 
 
+def assert_root_is_not_brand(db: Session, company_id: UUID, name: str) -> None:
+    candidate = normalize_identity(name, 300, fold=True)
+    names = db.scalars(
+        select(ProductBrand.name).where(
+            ProductBrand.company_id == company_id,
+            ProductBrand.is_deleted.is_(False),
+        )
+    )
+    if any(normalize_identity(brand, 300, fold=True) == candidate for brand in names):
+        raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_BRAND_NAME)
+
+
+def assert_category_can_gain_child(db: Session, company_id: UUID, category_id: UUID) -> None:
+    if db.scalar(
+        select(ProductSPU.id)
+        .where(
+            ProductSPU.company_id == company_id,
+            ProductSPU.category_id == category_id,
+            ProductSPU.is_deleted.is_(False),
+        )
+        .limit(1)
+    ):
+        raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_NOT_TRADABLE)
+
+
 def create_row(db: Session, request: Request, actor: Actor, payload: Create) -> Row:
     rows = load(db, actor.company_id, lock=True)
     if payload.parent_id and not all(
         item.is_active for item in lineage(rows, one(rows, payload.parent_id))
     ):
         raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_DISABLED)
+    if payload.parent_id:
+        assert_category_can_gain_child(db, actor.company_id, payload.parent_id)
+    if payload.parent_id is None:
+        assert_root_is_not_brand(db, actor.company_id, payload.name)
     row = Row(
         id=uuid4(),
         company_id=actor.company_id,
@@ -356,6 +389,15 @@ def create(
 def update_schema(db: Session, request: Request, actor: Actor, row: Row, schema: Schema) -> None:
     if schema == row.attribute_schema:
         return
+    impact = analyze_category_impact(
+        db,
+        load(db, actor.company_id),
+        row,
+        "schema",
+        proposed_schema=schema,
+    )
+    if impact.incompatible_skus:
+        raise FinalFailure(ErrorCode.PRODUCT_ATTRIBUTES_INVALID)
     try:
         before, after = (
             validate_schema(row.attribute_schema),
@@ -411,6 +453,41 @@ def change(
                 r.is_active for r in lineage(rows, one(rows, payload.parent_id))
             ):
                 raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_DISABLED)
+            if (
+                row.is_active
+                and payload.parent_id is not None
+                and payload.parent_id != row.parent_id
+            ):
+                assert_category_can_gain_child(tx, actor.company_id, payload.parent_id)
+            impact = analyze_category_impact(tx, rows, row, "move", parent_id=payload.parent_id)
+            if payload.parent_id is None:
+                assert_root_is_not_brand(tx, actor.company_id, row.name)
+            if (
+                impact.historical_facts == "PRESENT"
+                or "HISTORICAL_FACTS_UNKNOWN" in impact.blockers
+            ):
+                raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+            if "INVALID_DESTINATION_OR_SCHEMA" in impact.blockers:
+                if payload.parent_id and row in lineage(rows, one(rows, payload.parent_id)):
+                    raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_CYCLE)
+                raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_SCHEMA_INVALID)
+            review = tx.scalar(
+                select(AuditLog).where(
+                    AuditLog.id == payload.review_id,
+                    AuditLog.company_id == actor.company_id,
+                    AuditLog.entity_type == MODULE,
+                    AuditLog.entity_id == id,
+                    AuditLog.action == f"{MODULE}.move_reviewed",
+                )
+            )
+            if (
+                review is None
+                or review.details.get("preview_hash") != impact.fingerprint
+                or (impact.affected_spu_count and review.actor_user_id == actor.user_id)
+            ):
+                raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+            if impact.incompatible_skus:
+                raise FinalFailure(ErrorCode.PRODUCT_ATTRIBUTES_INVALID)
             row.parent_id = payload.parent_id
         elif isinstance(payload, Update):
             values = payload.model_dump(
@@ -420,6 +497,8 @@ def change(
                 raise FinalFailure(ErrorCode.VALIDATION_ERROR)
             for field, value in values.items():
                 setattr(row, field, value)
+            if "name" in values and row.parent_id is None:
+                assert_root_is_not_brand(tx, actor.company_id, row.name)
             if "name" in values:
                 row.normalized_name = normalize_identity(row.name, 300, fold=True)
             if payload.attribute_schema is not None:
@@ -431,6 +510,12 @@ def change(
                 raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN)
             if action == "enable" and any(not r.is_active for r in lineage(rows, row)[:-1]):
                 raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_DISABLED)
+            if action == "disable":
+                impact = analyze_category_impact(tx, rows, row, "disable")
+                if impact.affected_spu_count:
+                    raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+            if action == "enable" and row.parent_id is not None:
+                assert_category_can_gain_child(tx, actor.company_id, row.parent_id)
             row.is_active = action == "enable"
         rebuild(rows, actor, id)
         row.version_no += 1
@@ -483,3 +568,102 @@ def disable(
     id: UUID, payload: Version, request: Request, db: DB, principal: Current, key: Idempotency
 ) -> Response:
     return change(id, payload, "disable", request, db, principal)
+
+
+class ImpactPreview(Version):
+    action: Action
+    parent_id: UUID | None = None
+    attribute_schema: Schema | None = None
+
+
+@router.post("/{id}/impact-preview", operation_id="previewProductCategoryImpact")
+def impact_preview(
+    id: UUID, payload: ImpactPreview, request: Request, db: DB, principal: Current
+) -> CategoryImpact:
+    from yihe_api.product_categories.imports import actor_for
+
+    action = payload.action
+    require(principal, "schema.manage" if action == "schema" else action)
+    actor = actor_for(request)
+    rows = load(db, principal.user.company_id, lock=True)
+    category = one(rows, id)
+    if category.version_no != payload.version_no:
+        raise ApiError(ErrorCode.VERSION_CONFLICT)
+    if (action == "schema") != (payload.attribute_schema is not None):
+        raise ApiError(ErrorCode.VALIDATION_ERROR)
+    if action != "move" and payload.parent_id is not None:
+        raise ApiError(ErrorCode.VALIDATION_ERROR)
+    if payload.parent_id is not None:
+        one(rows, payload.parent_id)
+    result = analyze_category_impact(
+        db,
+        rows,
+        category,
+        action,
+        parent_id=payload.parent_id,
+        proposed_schema=payload.attribute_schema,
+    )
+    audit(
+        db,
+        request,
+        actor,
+        id,
+        f"{action}_impact_preview",
+        {
+            "item_count": result.affected_sku_count,
+        },
+    )
+    db.commit()
+    return result
+
+
+class MoveReview(Version):
+    parent_id: UUID | None
+    fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reason: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/{id}/move-review", operation_id="reviewProductCategoryMove", status_code=201)
+def review_move(
+    id: UUID,
+    payload: MoveReview,
+    request: Request,
+    db: DB,
+    principal: Current,
+    key: Idempotency,
+) -> Response:
+    require(principal, "move")
+
+    def work(tx: Session, actor: Actor) -> Success:
+        rows = load(tx, actor.company_id, lock=True)
+        row = one(rows, id)
+        result = analyze_category_impact(tx, rows, row, "move", parent_id=payload.parent_id)
+        if row.version_no != payload.version_no or result.fingerprint != payload.fingerprint:
+            raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+        if result.blockers:
+            raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_GOVERNANCE_BLOCKED)
+        event = audit_change(
+            tx,
+            request=request,
+            actor=actor,
+            company_id=actor.company_id,
+            category=Category.MASTER_DATA,
+            entity_type=MODULE,
+            entity_id=id,
+            action=f"{MODULE}.move_reviewed",
+            metadata={
+                "preview_hash": result.fingerprint,
+                "item_count": result.affected_sku_count,
+            },
+            reason="category_move_review",
+        )
+        tx.flush()
+        return Success("category_move_review", event.id, status_code=201)
+
+    return dispatch(
+        db,
+        request,
+        Operation(f"{MODULE}.move_review", MODULE, id, f"{PATH}/{{id}}/move-review"),
+        payload.model_dump(mode="json"),
+        work,
+    )

@@ -171,14 +171,28 @@ def test_concurrent_create_move_and_schema_update(users):  # noqa: F811
     child = write(client, headers, "POST", PATH, {"code": "CHILD", "name": "子类"}).json()[
         "resource_id"
     ]
-    moved = race(
-        "POST",
-        f"{PATH}/{child}/move",
-        [
-            {"version_no": 1, "parent_id": root},
-            {"version_no": 1, "parent_id": None},
-        ],
-    )
+    moves = []
+    for parent in (root, None):
+        payload = {"version_no": 1, "parent_id": parent}
+        url = f"{PATH}/{child}"
+        preview = client.post(
+            f"{url}/impact-preview", headers=headers, json=payload | {"action": "move"}
+        )
+        assert preview.status_code == 200, preview.text
+        review = write(
+            client,
+            headers,
+            "POST",
+            f"{url}/move-review",
+            payload
+            | {
+                "fingerprint": preview.json()["fingerprint"],
+                "reason": "category_move_review",
+            },
+        )
+        assert review.status_code == 201, review.text
+        moves.append(payload | {"review_id": review.json()["resource_id"]})
+    moved = race("POST", f"{PATH}/{child}/move", moves)
     assert sorted(response.status_code for response in moved) == [200, 409]
     response = race(
         "PATCH",
@@ -248,3 +262,77 @@ def test_xlsx_preview_errors_and_commit(users):  # noqa: F811
     )
     assert result.status_code == 200, result.text
     assert client.get(PATH, headers=headers).json()["items"][0]["code"] == "SERVICE"
+
+
+def test_category_impact_preview_preserves_tree_and_unknown_facts(users):  # noqa: F811
+    client, identities, _ = users
+    admin = identities["admin"][1]
+    created = write(client, admin, "POST", PATH, {"code": "T021-ROOT", "name": "T021合成分类"})
+    assert created.status_code == 201, created.text
+    url = f"{PATH}/{created.json()['resource_id']}"
+    baseline = client.get(url, headers=admin).json()
+    result = client.post(
+        f"{url}/impact-preview",
+        headers=admin,
+        json={
+            "action": "move",
+            "parent_id": None,
+            "version_no": baseline["version_no"],
+        },
+    )
+    assert result.status_code == 200, result.text
+    data = result.json()
+    assert data["affected_category_count"] == 1
+    assert data["affected_sku_count"] == 0
+    assert data["historical_facts"] == "UNKNOWN"
+    assert data["inventory_quantity"] == "UNKNOWN"
+    assert data["sales_history"] == "UNKNOWN" and data["purchase_history"] == "UNKNOWN"
+    assert client.get(url, headers=admin).json() == baseline
+
+
+def test_root_category_cannot_exactly_match_brand(users):  # noqa: F811
+    client, identities, _ = users
+    headers = identities["admin"][1]
+    brand = write(
+        client,
+        headers,
+        "POST",
+        "/api/v1/products/brands",
+        {"code": "T021-BRAND", "name": "Synthetic Brand"},
+    )
+    assert brand.status_code == 201, brand.text
+    blocked = write(
+        client,
+        headers,
+        "POST",
+        PATH,
+        {
+            "code": "T021-BLOCKED",
+            "name": "  Ｓｙｎｔｈｅｔｉｃ Ｂｒａｎｄ ",
+        },
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "PRODUCT_CATEGORY_BRAND_NAME"
+    combined = write(
+        client,
+        headers,
+        "POST",
+        PATH,
+        {
+            "code": "T021-COMBINED",
+            "name": "Synthetic Brand Compatible Accessories",
+        },
+    )
+    assert combined.status_code == 201, combined.text
+    child = write(
+        client,
+        headers,
+        "POST",
+        PATH,
+        {
+            "code": "T021-CHILD",
+            "name": "Synthetic Brand",
+            "parent_id": combined.json()["resource_id"],
+        },
+    )
+    assert child.status_code == 201, child.text

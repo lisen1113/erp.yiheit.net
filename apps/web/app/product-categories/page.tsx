@@ -64,6 +64,12 @@ export default function ProductCategories() {
   const [file, setFile] = useState<File>();
   const [content, setContent] = useState<{ format: string; content_b64: string }>();
   const [report, setReport] = useState<Preview>();
+  const [impact, setImpact] = useState<{
+    category: Category;
+    action: "move" | "disable" | "schema";
+    payload: {parent_id?: string | null; attribute_schema?: Schema};
+    report: components["schemas"]["CategoryImpact"];
+  }>();
   const [moveParent, setMoveParent] = useState<string>();
   const [form] = Form.useForm<Editor>();
   const pending = useRef<{ identity: string; command: ReturnType<typeof createIdempotentOperation> } | null>(null);
@@ -76,6 +82,23 @@ export default function ProductCategories() {
     setSelected(row => row ? result.data.items.find(item => item.id === row.id) : undefined);
   }, [headers]);
 
+
+  async function previewImpact(
+    category: Category,
+    action: "move" | "disable" | "schema",
+    payload: {parent_id?: string | null; attribute_schema?: Schema} = {},
+  ) {
+    setImpact(undefined);
+    try {
+      const result = await apiRequest<components["schemas"]["CategoryImpact"]>(
+        `${endpoint}/${category.id}/impact-preview`, {
+          method: "POST", headers: headers(),
+          body: JSON.stringify({action, version_no: category.version_no, ...payload}),
+        },
+      );
+      setImpact({category, action, payload, report: result.data});
+    } catch (e) {fail(e);}
+  }
 
   async function login(values: { username: string; password: string; otp: string }) {
     setError("");
@@ -241,17 +264,40 @@ export default function ProductCategories() {
           {can("create") && <Button onClick={() => edit(undefined, selected.id)}>新建子分类</Button>}
           {can("edit") && <Button onClick={() => edit(selected)}>编辑分类</Button>}
           {can("disable") && <Button onClick={() => {
-            if (!selected.is_active || window.confirm("确定停用此分类？")) {
-              void command(`${endpoint}/${selected.id}/${selected.is_active ? "disable" : "enable"}`, "POST", { version_no: selected.version_no });
-            }
-          }}>{selected.is_active ? "停用" : "启用"}</Button>}
+            if (selected.is_active) void previewImpact(selected, "disable");
+            else void command(`${endpoint}/${selected.id}/enable`, "POST", {version_no: selected.version_no});
+          }}>{selected.is_active ? "分析停用影响" : "启用"}</Button>}
           {can("move") && <>
-            <Select aria-label="目标父分类" allowClear value={moveParent} placeholder="根分类" onChange={setMoveParent}
+            <Select aria-label="目标父分类" allowClear value={moveParent} placeholder="根分类" onChange={value => {setMoveParent(value); setImpact(undefined);}}
               options={rows.filter(row => row.id !== selected.id && row.is_active).map(row => ({ value: row.id, label: row.name }))} />
-            <Button onClick={() => void command(`${endpoint}/${selected.id}/move`, "POST",
-              { parent_id: moveParent ?? null, version_no: selected.version_no })}>移动</Button>
+            <Button onClick={() => void previewImpact(selected, "move", {parent_id: moveParent ?? null})}>分析移动影响</Button>
           </>}
         </Space>
+      </Card>}
+      {impact && selected?.id === impact.category.id && <Card title="分类变更影响">
+        <p>涉及分类 {impact.report.affected_category_count}，SPU {impact.report.affected_spu_count}，SKU {impact.report.affected_sku_count}</p>
+        <p>风险等级 {impact.report.risk}</p>
+        {impact.report.historical_facts === "UNKNOWN" && <Alert type="warning" showIcon
+          message="历史交易影响尚未完成核验" />}
+        {Object.entries(impact.report.schema_compatibility).map(([id, status]) => <p key={id}>{id} {status}</p>)}
+        {impact.report.blockers.length > 0 && <Alert type="error" showIcon message={impact.report.blockers.join("、")} />}
+        {impact.report.blockers.length === 0 && impact.action === "disable" && <Button onClick={() => {
+          void command(`${endpoint}/${impact.category.id}/disable`, "POST", {version_no: impact.category.version_no});
+          setImpact(undefined);
+        }}>确认停用</Button>}
+        {impact.report.blockers.length === 0 && impact.action === "move" && impact.report.affected_spu_count === 0 &&
+          <Button onClick={() => {
+            const base = `${endpoint}/${impact.category.id}` as const;
+            const payload = {...impact.payload, version_no: impact.category.version_no};
+            void createIdempotentOperation(`${base}/move-review`, {
+              method: "POST", headers: headers(),
+              body: JSON.stringify({...payload, fingerprint: impact.report.fingerprint, reason: "category_move_review"}),
+            }).send().then(response => {
+              const receipt = response.data as {resource_id: string};
+              return command(`${base}/move`, "POST", {...payload, review_id: receipt.resource_id});
+            }).then(() => setImpact(undefined)).catch(fail);
+          }}>审查并确认移动</Button>}
+        <Button onClick={() => setImpact(undefined)}>关闭</Button>
       </Card>}
       {editing && <Card title={selected ? "编辑分类与属性" : "新建分类"}>
         <Form form={form} layout="vertical" onFinish={save}>
@@ -285,6 +331,10 @@ export default function ProductCategories() {
           <Space>
             <Button type="primary" htmlType="submit">保存分类</Button>
             {can("schema.manage") && <Button onClick={() => void checkDraft()}>预览有效规则</Button>}
+            {selected && can("schema.manage") && <Button onClick={() => {
+              try { void previewImpact(selected, "schema", {attribute_schema: design(form.getFieldsValue())}); }
+              catch (e) {fail(e);}
+            }}>分析属性变更影响</Button>}
           </Space>
         </Form>
       </Card>}
