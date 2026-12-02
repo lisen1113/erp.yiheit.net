@@ -26,9 +26,11 @@ from yihe_api.main import app
 
 @pytest.fixture
 def key_versions(monkeypatch):
-    for name in ("ENCRYPTION_KEY_V1", "ENCRYPTION_KEY_V2", "FINGERPRINT_KEY"):
+    for version in (1, 2):
         generated = base64.b64encode(token_bytes(32)).decode()
-        monkeypatch.setenv(f"ERP_BANK_ACCOUNT_{name}", generated)
+        monkeypatch.setenv(f"ERP_BANK_ACCOUNT_ENCRYPTION_KEY_V{version}", generated)
+    fingerprint_material = base64.b64encode(token_bytes(32)).decode()
+    monkeypatch.setenv("ERP_BANK_ACCOUNT_FINGERPRINT_KEY", fingerprint_material)
     monkeypatch.setenv("ERP_BANK_ACCOUNT_ACTIVE_KEY_VERSION", "v1")
     return monkeypatch
 
