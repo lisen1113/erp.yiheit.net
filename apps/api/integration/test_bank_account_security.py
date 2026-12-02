@@ -153,7 +153,7 @@ def test_rotation_permissions_and_distinct_management_views(auth_env, key_versio
         success = client.post(rotation, headers=headers, json={"from_version": "v1", "limit": 2})
         assert success.status_code == 200, success.text
         assert len(success.json()["account_ids"]) == 2 and success.json()["remaining"] == 3
-        for i in range(2):
+        for _ in range(2):
             assert client.get("/api/v1/company-profile", headers=headers).status_code == 200
         for index, id in enumerate(accounts):
             response = client.get(
