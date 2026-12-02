@@ -30,7 +30,7 @@ export default function CompanyBankAccounts() {
   const pending = useRef<{signature: string; request: ReturnType<typeof createIdempotentOperation>} | null>(null);
   const [security, setSecurity] = useState<components["schemas"]["BankKeyStatus"]>();
   const [rotation, setRotation] = useState<components["schemas"]["BankRotationResult"]>();
-  const [history, setHistory] = useState<components["schemas"]["BankSecurityHistoryItem"][]>();
+  const [history, setHistory] = useState<components["schemas"]["BankAccountSecurityStatus"]>();
   const [rotating, setRotating] = useState(false);
   const securityPath = "/api/v1/bank-account-security";
   const headers = () => ({...auth.authorization(), "Content-Type": "application/json"});
@@ -152,8 +152,10 @@ export default function CompanyBankAccounts() {
       </Card>}
       {history && can("key_rotation.view") && <Card title="安全历史">
         <Button onClick={() => setHistory(undefined)}>关闭历史</Button>
-        {history.map(row => <p key={row.trace_id + row.action + row.created_at}>
-          {row.created_at} {row.action} {row.actor_user_id} {row.trace_id}
+        <p>版本 {history.version} {history.active ? "当前写入版本" : "待升级"}</p>
+        <p>最近轮换 {history.last_rotation_at ?? "尚无记录"}</p>
+        {history.history.map(row => <p key={row.trace_id + row.action + row.created_at}>
+          {row.created_at} {row.action} {row.outcome} {row.actor_user_id} {row.trace_id}
         </p>)}
       </Card>}
       <Table<Account> rowKey="id" dataSource={rows} pagination={false} columns={[
@@ -173,7 +175,7 @@ export default function CompanyBankAccounts() {
             <Button onClick={() => open({action: "set-default-receipt", title: "设为默认收款账户", account})}>默认收款</Button>
             <Button onClick={() => open({action: "set-default-payment", title: "设为默认付款账户", account})}>默认付款</Button>
           </>}
-          {can("key_rotation.view") && <Button onClick={() => void apiRequest<components["schemas"]["BankSecurityHistoryItem"][]>(
+          {can("key_rotation.view") && <Button onClick={() => void apiRequest<components["schemas"]["BankAccountSecurityStatus"]>(
             `${securityPath}/accounts/${account.id}/history`, {headers: headers()},
           ).then(result => setHistory(result.data)).catch(fail)}>安全历史</Button>}
           {can("view_full") && <Button onClick={() => void reveal(account)}>查看完整账号</Button>}

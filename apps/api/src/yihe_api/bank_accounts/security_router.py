@@ -53,9 +53,17 @@ class BankRotationResult(BaseModel):
 
 class BankSecurityHistoryItem(BaseModel):
     action: str
+    outcome: str
     actor_user_id: UUID | None
     trace_id: str
     created_at: datetime
+
+
+class BankAccountSecurityStatus(BaseModel):
+    version: str
+    active: bool
+    last_rotation_at: datetime | None
+    history: list[BankSecurityHistoryItem]
 
 
 def pending(db: Session, company_id: UUID, active: str) -> dict[str, int]:
@@ -146,10 +154,10 @@ def rotate(
 @router.get("/accounts/{account_id}/history", operation_id="bankAccountSecurityHistory")
 def history(
     account_id: UUID, db: DB, principal: Current, limit: Annotated[int, Query(ge=1, le=100)] = 50
-) -> list[BankSecurityHistoryItem]:
+) -> BankAccountSecurityStatus:
     principal.require(VIEW, company=True)
     company = principal.user.company_id
-    lock_company_bank_account(db, company, account_id)
+    account = lock_company_bank_account(db, company, account_id)
     rows = db.scalars(
         select(AuditLog)
         .where(
@@ -160,12 +168,28 @@ def history(
         .order_by(AuditLog.created_at.desc(), AuditLog.id)
         .limit(limit)
     )
-    return [
+    events = [
         BankSecurityHistoryItem(
             action=row.action,
+            outcome=row.result,
             actor_user_id=row.actor_user_id,
             trace_id=row.trace_id,
             created_at=row.created_at,
         )
         for row in rows
     ]
+
+    last_rotation_at = db.scalar(
+        select(func.max(AuditLog.occurred_at)).where(
+            AuditLog.company_id == company,
+            AuditLog.entity_id == account_id,
+            AuditLog.entity_type == "company_bank_account",
+            AuditLog.action == "company_bank_account.reencrypted",
+        )
+    )
+    return BankAccountSecurityStatus(
+        version=account.encryption_key_version,
+        active=account.encryption_key_version == active_key_version(),
+        last_rotation_at=last_rotation_at,
+        history=events,
+    )

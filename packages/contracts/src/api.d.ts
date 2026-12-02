@@ -2196,6 +2196,17 @@ export interface components {
             /** Retention Class */
             retention_class: string;
         };
+        /** BankAccountSecurityStatus */
+        BankAccountSecurityStatus: {
+            /** Version */
+            version: string;
+            /** Active */
+            active: boolean;
+            /** Last Rotation At */
+            last_rotation_at: string | null;
+            /** History */
+            history: components["schemas"]["BankSecurityHistoryItem"][];
+        };
         /** BankKeyStatus */
         BankKeyStatus: {
             /** Active Version */
@@ -2253,6 +2264,8 @@ export interface components {
         BankSecurityHistoryItem: {
             /** Action */
             action: string;
+            /** Outcome */
+            outcome: string;
             /** Actor User Id */
             actor_user_id: string | null;
             /** Trace Id */
@@ -20169,7 +20182,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BankSecurityHistoryItem"][];
+                    "application/json": components["schemas"]["BankAccountSecurityStatus"];
                 };
             };
             /** @description 请求格式有误。 */

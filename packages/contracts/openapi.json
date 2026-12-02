@@ -26779,11 +26779,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BankSecurityHistoryItem"
-                  },
-                  "title": "Response Bankaccountsecurityhistory"
+                  "$ref": "#/components/schemas/BankAccountSecurityStatus"
                 }
               }
             }
@@ -30530,6 +30526,45 @@
         ],
         "title": "AuditView"
       },
+      "BankAccountSecurityStatus": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "last_rotation_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Rotation At"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/BankSecurityHistoryItem"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "active",
+          "last_rotation_at",
+          "history"
+        ],
+        "title": "BankAccountSecurityStatus"
+      },
       "BankKeyStatus": {
         "properties": {
           "active_version": {
@@ -30639,6 +30674,10 @@
             "type": "string",
             "title": "Action"
           },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
           "actor_user_id": {
             "anyOf": [
               {
@@ -30664,6 +30703,7 @@
         "type": "object",
         "required": [
           "action",
+          "outcome",
           "actor_user_id",
           "trace_id",
           "created_at"
