@@ -69,7 +69,7 @@ def flush(db: Session) -> None:
 def availability(db: Session, company: UUID, category_id: UUID) -> ProductCategory:
     category = assert_category_available_for_new_product(db, company, category_id)
     rows = load(db, company)
-    if any(item.parent_id == category_id for item in rows.values()):
+    if any(item.parent_id == category_id and item.is_active for item in rows.values()):
         raise FinalFailure(ErrorCode.PRODUCT_CATEGORY_NOT_TRADABLE)
     return category
 

@@ -291,6 +291,7 @@ def update_sku(
     require(principal, "edit")
 
     def work(tx: Session, actor: Actor) -> Success:
+        load(tx, actor.company_id, lock=True)
         row = lock_product_sku(tx, actor.company_id, id)
         check_version(row, payload)
         spu = service.get(tx, ProductSPU, actor.company_id, row.spu_id)

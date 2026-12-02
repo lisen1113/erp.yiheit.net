@@ -20,6 +20,8 @@ from test_suppliers import write
 from yihe_api.audit.models import AuditLog
 from yihe_api.auth.router import session_factory
 from yihe_api.main import app
+from yihe_api.product_categories.governance import capture_historical_category
+from yihe_api.product_categories.models import ProductCategory
 from yihe_api.products import service, tracking
 from yihe_api.products.imports import COLUMNS
 from yihe_api.products.models import ProductBrand, ProductSPU, ProductUnit
@@ -51,6 +53,7 @@ def catalog(monkeypatch, auth_env):  # noqa: F811
                     "product_category.create",
                     "product_category.edit",
                     "product_category.disable",
+                    "product_category.move",
                     "product_category.schema.manage",
                 ],
             ),
@@ -314,19 +317,26 @@ def test_existing_spu_and_stale_category(catalog):
     assert result["existing_spu_skus"] == 1 and result["new_spus"] == 0, result
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
+    change = {
+        "version_no": 2,
+        "attribute_schema": {
+            "type": "object",
+            "properties": {"capacity": {"type": "integer", "minimum": 2}},
+            "required": ["capacity"],
+        },
+    }
+    preview = client.post(
+        f"{CAT}/{cat}/impact-preview",
+        headers=maker,
+        json=change | {"action": "schema"},
+    )
+    assert preview.status_code == 200, preview.text
     changed = write(
         client,
         maker,
         "PATCH",
         f"{CAT}/{cat}",
-        {
-            "version_no": 2,
-            "attribute_schema": {
-                "type": "object",
-                "properties": {"capacity": {"type": "integer", "minimum": 2}},
-                "required": ["capacity"],
-            },
-        },
+        change | {"impact_fingerprint": preview.json()["fingerprint"]},
     )
     assert changed.status_code == 200
     response = batch_action(client, maker, id, "commit", 3)
@@ -372,10 +382,12 @@ def test_inactive_dependency_invalidates_snapshot(catalog, directory):
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
     if directory == "category":
-        assert (
-            write(client, maker, "POST", f"{CAT}/{cat}/disable", {"version_no": 2}).status_code
-            == 200
-        )
+        blocked = write(client, maker, "POST", f"{CAT}/{cat}/disable", {"version_no": 2})
+        assert blocked.status_code == 409
+        assert blocked.json()["code"] == "PRODUCT_CATEGORY_GOVERNANCE_BLOCKED"
+        with session_factory().begin() as db:
+            # Simulate an externally invalidated legacy dependency for the import guard.
+            db.get_one(ProductCategory, UUID(cat)).is_active = False
     else:
         with session_factory().begin() as db:
             if directory == "brand":
@@ -447,3 +459,101 @@ def test_existing_product_conflicts_and_snapshot_immutability(catalog):
         "product.import.approved",
         "product.import.committed",
     } <= events
+
+
+def test_referenced_category_impact_and_historical_capture(catalog, monkeypatch):
+    client, maker, _ = catalog
+    base, category, _ = model(catalog, "quantity")
+    sku = create(client, maker, ROOT + "/skus", base)
+    url = f"{CAT}/{category}"
+    proposed = {"action": "move", "parent_id": None, "version_no": 2}
+    response = client.post(f"{url}/impact-preview", headers=maker, json=proposed)
+    assert response.status_code == 200, response.text
+    assert response.json()["affected_sku_count"] == 1
+    assert "HISTORICAL_FACTS_UNKNOWN" in response.json()["blockers"]
+    move = {"parent_id": None, "version_no": 2}
+    key = str(uuid4())
+    unknown = write(client, maker, "POST", f"{url}/move", move, key)
+    assert unknown.status_code == 409
+    replay = write(client, maker, "POST", f"{url}/move", move, key)
+    assert replay.status_code == 409 and replay.headers["Idempotency-Replayed"] == "true"
+    assert write(client, maker, "POST", f"{url}/disable", {"version_no": 2}).status_code == 409
+    monkeypatch.setattr(
+        tracking,
+        "TRANSACTION_FACT_PROVIDERS",
+        (lambda *_: [tracking.TransactionFact.SALES_SHIPMENT_POSTED],),
+    )
+    response = client.post(f"{url}/impact-preview", headers=maker, json=proposed)
+    assert response.json()["historical_facts"] == "PRESENT"
+    assert (
+        write(
+            client, maker, "POST", f"{url}/move", {"parent_id": None, "version_no": 2}
+        ).status_code
+        == 409
+    )
+    assert (
+        write(
+            client,
+            maker,
+            "POST",
+            CAT,
+            {
+                "code": "T021-CHILD",
+                "name": "合成子分类",
+                "parent_id": category,
+            },
+        ).status_code
+        == 409
+    )
+    schema = {
+        "type": "object",
+        "properties": {"capacity": {"type": "integer", "minimum": 3}},
+        "required": ["capacity"],
+    }
+    result = client.post(
+        f"{url}/impact-preview",
+        headers=maker,
+        json={
+            "action": "schema",
+            "attribute_schema": schema,
+            "version_no": 2,
+        },
+    )
+    assert "capacity" in result.json()["incompatible_skus"][sku]
+    assert (
+        write(
+            client,
+            maker,
+            "PATCH",
+            url,
+            {"attribute_schema": schema, "version_no": 2, "description": "rollback-sentinel"},
+        ).status_code
+        == 422
+    )
+    with session_factory().begin() as db:
+        row = db.get_one(ProductCategory, UUID(category))
+        assert row.version_no == 2 and row.parent_id is None
+        assert row.description != "rollback-sentinel"
+        events = list(
+            db.scalars(
+                select(AuditLog).where(
+                    AuditLog.entity_id == row.id,
+                    AuditLog.action == "product_category.change_rejected",
+                )
+            )
+        )
+        assert sorted(event.reason for event in events) == [
+            "HISTORICAL_FACTS_UNKNOWN",
+            "HISTORICAL_TRANSACTIONS",
+            "INCOMPATIBLE_SKU_ATTRIBUTES",
+            "PRODUCT_REFERENCES",
+        ]
+        assert all(event.company_id == row.company_id and event.actor_user_id for event in events)
+        assert all(event.trace_id and event.details["category_error_code"] for event in events)
+        assert all(
+            set(event.details) == {"idempotency_action", "category_error_code"} for event in events
+        )
+        snapshot = capture_historical_category(db, row.company_id, UUID(sku))
+        row.name = "更新后的分类名"
+        db.flush()
+        assert snapshot.category_path[-1][1] != row.name
