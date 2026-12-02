@@ -20,6 +20,8 @@ from test_suppliers import write
 from yihe_api.audit.models import AuditLog
 from yihe_api.auth.router import session_factory
 from yihe_api.main import app
+from yihe_api.product_categories.governance import capture_historical_category
+from yihe_api.product_categories.models import ProductCategory
 from yihe_api.products import service, tracking
 from yihe_api.products.imports import COLUMNS
 from yihe_api.products.models import ProductBrand, ProductSPU, ProductUnit
@@ -51,6 +53,7 @@ def catalog(monkeypatch, auth_env):  # noqa: F811
                     "product_category.create",
                     "product_category.edit",
                     "product_category.disable",
+                    "product_category.move",
                     "product_category.schema.manage",
                 ],
             ),
@@ -372,10 +375,12 @@ def test_inactive_dependency_invalidates_snapshot(catalog, directory):
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
     if directory == "category":
-        assert (
-            write(client, maker, "POST", f"{CAT}/{cat}/disable", {"version_no": 2}).status_code
-            == 200
-        )
+        blocked = write(client, maker, "POST", f"{CAT}/{cat}/disable", {"version_no": 2})
+        assert blocked.status_code == 409
+        assert blocked.json()["code"] == "PRODUCT_CATEGORY_GOVERNANCE_BLOCKED"
+        with session_factory().begin() as db:
+            # Simulate an externally invalidated legacy dependency for the import guard.
+            db.get_one(ProductCategory, UUID(cat)).is_active = False
     else:
         with session_factory().begin() as db:
             if directory == "brand":
@@ -447,3 +452,69 @@ def test_existing_product_conflicts_and_snapshot_immutability(catalog):
         "product.import.approved",
         "product.import.committed",
     } <= events
+
+
+def test_referenced_category_impact_and_historical_capture(catalog, monkeypatch):
+    client, maker, _ = catalog
+    base, category, _ = model(catalog, "quantity")
+    sku = create(client, maker, ROOT + "/skus", base)
+    url = f"{CAT}/{category}"
+    proposed = {"action": "move", "parent_id": None, "version_no": 2}
+    response = client.post(f"{url}/impact-preview", headers=maker, json=proposed)
+    assert response.status_code == 200, response.text
+    assert response.json()["affected_sku_count"] == 1
+    assert "HISTORICAL_FACTS_UNKNOWN" in response.json()["blockers"]
+    monkeypatch.setattr(
+        tracking,
+        "TRANSACTION_FACT_PROVIDERS",
+        (lambda *_: [tracking.TransactionFact.SALES_SHIPMENT_POSTED],),
+    )
+    response = client.post(f"{url}/impact-preview", headers=maker, json=proposed)
+    assert response.json()["historical_facts"] == "PRESENT"
+    assert (
+        write(
+            client, maker, "POST", f"{url}/move", {"parent_id": None, "version_no": 2}
+        ).status_code
+        == 409
+    )
+    assert (
+        write(
+            client,
+            maker,
+            "POST",
+            CAT,
+            {
+                "code": "T021-CHILD",
+                "name": "合成子分类",
+                "parent_id": category,
+            },
+        ).status_code
+        == 409
+    )
+    schema = {
+        "type": "object",
+        "properties": {"capacity": {"type": "integer", "minimum": 3}},
+        "required": ["capacity"],
+    }
+    result = client.post(
+        f"{url}/impact-preview",
+        headers=maker,
+        json={
+            "action": "schema",
+            "attribute_schema": schema,
+            "version_no": 2,
+        },
+    )
+    assert "capacity" in result.json()["incompatible_skus"][sku]
+    assert (
+        write(
+            client, maker, "PATCH", url, {"attribute_schema": schema, "version_no": 2}
+        ).status_code
+        == 422
+    )
+    with session_factory().begin() as db:
+        row = db.get_one(ProductCategory, UUID(category))
+        snapshot = capture_historical_category(db, row.company_id, UUID(sku))
+        row.name = "更新后的分类名"
+        db.flush()
+        assert snapshot.category_path[-1][1] != row.name
