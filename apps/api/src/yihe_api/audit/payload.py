@@ -61,6 +61,8 @@ class Field(StrEnum):
     PROFILE_TELEPHONE = "telephone"
     PROFILE_WEBSITE = "website"
     PROFILE_REASON_SHA256 = "profile_reason_sha256"
+    BANK_KEY_SOURCE_VERSION = "bank_key_source_version"
+    BANK_KEY_TARGET_VERSION = "bank_key_target_version"
     WAREHOUSE_CODE = "warehouse_code"
     WAREHOUSE_TYPE = "warehouse_type"
     WAREHOUSE_RECEIPT = "allow_receipt"
@@ -166,6 +168,9 @@ def validate(field: Field, value: object) -> AuditValue:
             return value
     elif field.name.startswith("PROFILE_") and isinstance(value, str) and len(value) <= 500:
         return value
+    if field in {Field.BANK_KEY_SOURCE_VERSION, Field.BANK_KEY_TARGET_VERSION}:
+        if isinstance(value, str) and re.fullmatch(r"v[1-9][0-9]{0,6}", value):
+            return value
     if field == Field.WAREHOUSE_CODE and isinstance(value, str) and 0 < len(value) <= 32:
         return value
     if field in {Field.KEY_HASH, Field.REQUEST_HASH, Field.PREVIEW_HASH} and isinstance(value, str):

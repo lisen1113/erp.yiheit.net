@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
+from yihe_api.bank_accounts.detection import detect_bulk_full_view
 from yihe_api.bank_accounts.models import BankAccountChangeRequest, CompanyBankAccount
 from yihe_api.bank_accounts.security import protect_number, reveal_number
 from yihe_api.bank_accounts.service import (
@@ -251,7 +252,9 @@ def reveal(
     principal.require(BANK_FULL)
     row = find(db, principal, id)
     number = reveal_number(row.account_no_encrypted, row.company_id, id, row.encryption_key_version)
-    audit(db, request, actor_for(request), row, "full_account_number_viewed")
+    actor = actor_for(request)
+    audit(db, request, actor, row, "full_account_number_viewed")
+    detect_bulk_full_view(db, actor)
     db.commit()
     response.headers["Cache-Control"] = "no-store, private"
     return FullNumber(bank_account_no=number)

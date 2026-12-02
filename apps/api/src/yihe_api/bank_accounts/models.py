@@ -114,3 +114,34 @@ class BankAccountChangeRequest(IdentityMixin, CompanyScopeMixin, AuditMixin, Bas
     rejected_by: Mapped[UUID | None]
     rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejection_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class BankAccountSnapshot(IdentityMixin, CompanyScopeMixin, Base):
+    """Encrypted immutable business values for future document integrations."""
+
+    __tablename__ = "bank_account_snapshot"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["company_id", "source_bank_account_id"],
+            ["company_bank_account.company_id", "company_bank_account.id"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("currency_code = 'CNY'", name="currency_cny"),
+        CheckConstraint("source_version_no > 0", name="positive_source_version"),
+    )
+
+    source_bank_account_id: Mapped[UUID] = mapped_column(index=True)
+    account_name: Mapped[str] = mapped_column(String(200))
+    bank_name: Mapped[str] = mapped_column(String(200))
+    bank_branch: Mapped[str | None] = mapped_column(String(200))
+    account_no_encrypted: Mapped[bytes] = mapped_column(LargeBinary)
+    account_no_last4: Mapped[str] = mapped_column(String(4))
+    encryption_key_version: Mapped[str] = mapped_column(String(16), index=True)
+    currency_code: Mapped[str] = mapped_column(String(3))
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    source_version_no: Mapped[int]
