@@ -1,14 +1,13 @@
 "use client";
 
 import { Alert, Button, Card, Form, Input, Select, Space, Tag, Typography } from "antd";
-import type { components } from "@yihe/contracts";
+import type { components, operations } from "@yihe/contracts";
 import { useRef, useState } from "react";
 import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
 
 type Template = components["schemas"]["TemplateView"];
 type Preview = components["schemas"]["DescriptionPreview"];
-type Definition = components["schemas"]["Definition"];
-type Variant = keyof Definition["variants"];
+type Variant = NonNullable<NonNullable<operations["previewSkuDescription"]["parameters"]["query"]>["variant"]>;
 type Choice = { value: string; label: string };
 type Props = {
   categories: Choice[];
@@ -126,7 +125,7 @@ export function Descriptions({ categories, skus, headers, editable, publishable 
           <Select aria-label="SKU" showSearch optionFilterProp="label" placeholder="选择 SKU" options={skus} value={sku}
             style={{ minWidth: 220 }} disabled={busy} onChange={id => { setSku(id); setPreview(undefined); }} />
           <Select aria-label="描述类型" value={variant} options={Object.entries(variants).map(([value, label]) => ({ value, label }))}
-            disabled={busy} onChange={value => { setVariant(value); setPreview(undefined); }} />
+            disabled={busy} onChange={(value: Variant) => { setVariant(value); setPreview(undefined); }} />
           <Button disabled={!sku} loading={busy} onClick={() => void run(async () => {
             setPreview(undefined);
             const query = new URLSearchParams({ variant });
