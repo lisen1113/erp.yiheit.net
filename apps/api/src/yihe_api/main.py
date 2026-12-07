@@ -18,6 +18,7 @@ from yihe_api.master_data.router import router as partners_router
 from yihe_api.master_data.supplier_import_router import router as supplier_import_router
 from yihe_api.master_data.supplier_router import router as suppliers_router
 from yihe_api.product_categories.imports import router as product_categories_router
+from yihe_api.product_descriptions.router import router as product_descriptions_router
 from yihe_api.products.imports import router as product_import_router
 from yihe_api.products.router import router as products_router
 from yihe_api.rbac.router import router as rbac_router
@@ -73,6 +74,7 @@ app.include_router(suppliers_router, prefix="/api/v1")
 app.include_router(product_categories_router, prefix="/api/v1")
 
 app.include_router(products_router, prefix="/api/v1")
+app.include_router(product_descriptions_router, prefix="/api/v1")
 app.include_router(product_import_router, prefix="/api/v1")
 
 app.include_router(bank_accounts_router, prefix="/api/v1")
