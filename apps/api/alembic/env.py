@@ -16,6 +16,7 @@ from yihe_api.master_data.customer_models import CustomerProfile
 from yihe_api.master_data.models import BusinessPartner
 from yihe_api.master_data.supplier_models import SupplierProfile
 from yihe_api.product_categories.models import ProductCategory
+from yihe_api.product_descriptions.models import DescriptionSnapshot, DescriptionTemplate
 from yihe_api.products.models import ProductSKU
 from yihe_api.rbac import models as rbac_models
 from yihe_api.warehouses.models import Warehouse
@@ -30,6 +31,7 @@ assert file_models.FileAsset.metadata is Warehouse.metadata is Base.metadata
 assert BankAccountChangeRequest.metadata is CompanyBankAccount.metadata is Base.metadata
 assert CompanyProfileChange.metadata is Base.metadata
 assert BankAccountSnapshot.metadata is Base.metadata
+assert DescriptionSnapshot.metadata is DescriptionTemplate.metadata is Base.metadata
 settings = DatabaseSettings.from_environment()
 
 if context.is_offline_mode():
