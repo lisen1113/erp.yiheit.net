@@ -3,9 +3,11 @@
 from typing import Any
 from uuid import UUID
 
+from fastapi import Request
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure
 from yihe_api.product_categories.models import ProductCategory as Row
@@ -103,9 +105,16 @@ def resolve(
 
 
 def capture_description_snapshot(
-    db: Session, company: UUID, sku_id: UUID, variant: Variant, version_no: int
+    db: Session,
+    actor: Actor,
+    sku_id: UUID,
+    variant: Variant,
+    version_no: int,
+    *,
+    request: Request | None = None,
 ) -> DescriptionSnapshot:
     """Capture inside the caller's business transaction and return the snapshot reference."""
+    company = actor.company_id
     sku, template, variants, values, errors = resolve(db, company, sku_id, lock=True)
     if sku.version_no != version_no:
         raise FinalFailure(ErrorCode.VERSION_CONFLICT)
@@ -126,4 +135,15 @@ def capture_description_snapshot(
     )
     db.add(snapshot)
     db.flush()
+    audit_change(
+        db,
+        request=request,
+        actor=actor,
+        company_id=company,
+        category=Category.MASTER_DATA,
+        action="product_description_snapshot.captured",
+        entity_type=DescriptionSnapshot.__tablename__,
+        entity_id=snapshot.id,
+        metadata={"related_id": sku.id},
+    )
     return snapshot

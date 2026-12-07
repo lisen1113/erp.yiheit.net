@@ -272,9 +272,8 @@ def capture(
 
     def work(tx: Session, actor: Actor) -> Success:
         row = service.capture_description_snapshot(
-            tx, actor.company_id, sku_id, payload.variant, payload.version_no
+            tx, actor, sku_id, payload.variant, payload.version_no, request=request
         )
-        audit(tx, request, actor, SNAPSHOT, row.id, "captured", metadata={"related_id": sku_id})
         return Success(SNAPSHOT, row.id, status_code=201, location=f"{PATH}/snapshots/{row.id}")
 
     return execute(

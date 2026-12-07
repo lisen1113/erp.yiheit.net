@@ -4,6 +4,7 @@ import { Alert, Button, Card, Form, Input, Select, Space, Tag, Typography } from
 import type { components, operations } from "@yihe/contracts";
 import { useRef, useState } from "react";
 import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
+import { descriptionPreset, descriptionPresets } from "./description-presets";
 
 type Template = components["schemas"]["TemplateView"];
 type Preview = components["schemas"]["DescriptionPreview"];
@@ -109,7 +110,11 @@ export function Descriptions({ categories, skus, headers, editable, publishable 
               if (selected) await mutate(`${root}/templates/${selected.id}`, "PATCH", { ...definition, version_no: selected.version_no });
               else await mutate(`${root}/categories/${category}/templates`, "POST", definition);
             })}>
-            <Typography.Paragraph>每行填写一个片段。使用 {"{model}"}、{"{model_en}"} 或 {"{attr.cpu}"} 等占位符，以 ? 开头表示可选。</Typography.Paragraph>
+            {!selected && editable && <Select aria-label="描述模板示例" placeholder="套用模板示例"
+              value={undefined} disabled={busy} style={{ minWidth: 180 }}
+              options={descriptionPresets.map(({ label }, value) => ({ label, value }))}
+              onChange={(index: number) => form.setFieldsValue(descriptionPreset(descriptionPresets[index]))} />}
+            <Typography.Paragraph>占位符须对应当前分类的属性键。每行填写一个片段。使用 {"{model}"}、{"{model_en}"} 或 {"{attr.cpu}"} 等占位符，以 ? 开头表示可选。</Typography.Paragraph>
             <Form.Item name="cpu" label="分类 CPU 属性键"><Input maxLength={64} /></Form.Item>
             {Object.entries(variants).map(([key, label]) => (
               <Form.Item key={key} name={["variants", key]} label={label} rules={[{ required: true }]}>
