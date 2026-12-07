@@ -103,6 +103,9 @@ class FinalFailure(Exception):
         self.code = code
         super().__init__(code)
 
+    def audit_rejection(self, db: Session, request: Request, actor: Actor) -> None:
+        """Optional domain audit after the handler savepoint rolls back."""
+
 
 class RolledBackRetry(Exception):
     """Opt-in from DB-only handlers when their entire savepoint may safely be rolled back."""
@@ -282,6 +285,7 @@ def execute(
             finally:
                 sqlalchemy_event.remove(db, "before_commit", reject_handler_commit)
     except FinalFailure as exc:
+        exc.audit_rejection(db, request, actor)
         row.status = Status.FAILED_FINAL
         row.error_code = exc.code.value
         row.response_status = ERRORS[exc.code][0]

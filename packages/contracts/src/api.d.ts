@@ -1036,6 +1036,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/product-categories/{id}/impact-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Impact Preview */
+        post: operations["previewProductCategoryImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-categories/{id}/move-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Move */
+        post: operations["reviewProductCategoryMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-categories/imports/template/{format}": {
         parameters: {
             query?: never;
@@ -2354,6 +2388,83 @@ export interface components {
             /** Tracking Mode */
             tracking_mode: ("quantity" | "serial" | "batch" | "non_stock") | null;
         };
+        /** CategoryImpact */
+        CategoryImpact: {
+            /** Affected Category Count */
+            affected_category_count: number;
+            /** Direct Spu Count */
+            direct_spu_count: number;
+            /** Affected Spu Count */
+            affected_spu_count: number;
+            /** Affected Sku Count */
+            affected_sku_count: number;
+            /** Active Tradable Sku Count */
+            active_tradable_sku_count: number;
+            /** Incompatible Skus */
+            incompatible_skus: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** Changed Schema Categories */
+            changed_schema_categories: string[];
+            /** Schema Compatibility */
+            schema_compatibility: {
+                [key: string]: string;
+            };
+            /** Future Defaults */
+            future_defaults: {
+                [key: string]: {
+                    [key: string]: string | null;
+                };
+            };
+            /**
+             * Existing Sku Defaults Preserved
+             * @default true
+             * @constant
+             */
+            existing_sku_defaults_preserved: true;
+            /** Known Transaction Skus */
+            known_transaction_skus: string[];
+            /**
+             * Inventory Quantity
+             * @default UNKNOWN
+             * @constant
+             */
+            inventory_quantity: "UNKNOWN";
+            /**
+             * Sales History
+             * @default UNKNOWN
+             * @constant
+             */
+            sales_history: "UNKNOWN";
+            /**
+             * Purchase History
+             * @default UNKNOWN
+             * @constant
+             */
+            purchase_history: "UNKNOWN";
+            /**
+             * Reporting Scope
+             * @default UNKNOWN
+             * @constant
+             */
+            reporting_scope: "UNKNOWN";
+            /**
+             * Historical Facts
+             * @enum {string}
+             */
+            historical_facts: "PRESENT" | "VERIFIED_NONE" | "UNKNOWN";
+            /**
+             * Risk
+             * @enum {string}
+             */
+            risk: "LOW" | "REVIEW" | "BLOCKED";
+            /** Blockers */
+            blockers: string[];
+            /** Fingerprint */
+            fingerprint: string;
+        };
         /** Challenge */
         Challenge: {
             /**
@@ -2780,7 +2891,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "CONFLICT" | "BUSINESS_PARTNER_TAX_NO_CONFLICT" | "CUSTOMER_IMPORT_PARTNER_MISMATCH" | "SUPPLIER_NO_CONFLICT" | "SUPPLIER_UNAVAILABLE" | "SUPPLIER_IMPORT_PARTNER_MISMATCH" | "PRODUCT_CATEGORY_CODE_CONFLICT" | "PRODUCT_CATEGORY_NAME_CONFLICT" | "PRODUCT_CATEGORY_CYCLE" | "PRODUCT_CATEGORY_DISABLED" | "PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN" | "PRODUCT_CATEGORY_SCHEMA_INVALID" | "PRODUCT_IMPORT_SNAPSHOT_STALE" | "PRODUCT_CODE_CONFLICT" | "PRODUCT_CATEGORY_NOT_TRADABLE" | "PRODUCT_ATTRIBUTES_INVALID" | "PRODUCT_UNIT_REQUIRED" | "PRODUCT_TRACKING_MODE_LOCKED" | "COMPANY_BANK_ACCOUNT_CONFLICT" | "BANK_ACCOUNT_OPENING_LOCKED" | "BANK_ACCOUNT_NUMBER_LOCKED" | "BANK_ACCOUNT_INACTIVE" | "COMPANY_PROFILE_CHANGE_STALE" | "COMPANY_PROFILE_TAX_CONFLICT" | "BANK_ACCOUNT_DISABLE_BLOCKED" | "WAREHOUSE_CODE_CONFLICT" | "WAREHOUSE_OPERATION_NOT_ALLOWED" | "WAREHOUSE_DISABLE_BLOCKED" | "WAREHOUSE_CAPABILITY_INVALID" | "CUSTOMER_NO_CONFLICT" | "CUSTOMER_UNAVAILABLE" | "VERSION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_IN_PROGRESS" | "IDEMPOTENCY_REPLAY_FAILED" | "IDEMPOTENCY_RETRYABLE" | "VALIDATION_ERROR" | "INTERNAL_ERROR" | "HTTP_ERROR" | "FILE_INVALID" | "FILE_NOT_AVAILABLE" | "FILE_STORAGE_UNAVAILABLE" | "SELF_ESCALATION_DENIED" | "AUDIT_WRITE_FAILED" | "AUDIT_ACCESS_DENIED" | "AUDIT_EVENT_INVALID" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_MFA" | "AUTH_ORIGIN_REJECTED" | "AUTH_REFRESH_REUSED" | "AUTH_PASSWORD_POLICY" | "MFA_REQUIRED" | "DATA_SCOPE_UNAVAILABLE" | "SEPARATION_OF_DUTIES";
+        ErrorCode: "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "CONFLICT" | "BUSINESS_PARTNER_TAX_NO_CONFLICT" | "CUSTOMER_IMPORT_PARTNER_MISMATCH" | "SUPPLIER_NO_CONFLICT" | "SUPPLIER_UNAVAILABLE" | "SUPPLIER_IMPORT_PARTNER_MISMATCH" | "PRODUCT_CATEGORY_CODE_CONFLICT" | "PRODUCT_CATEGORY_NAME_CONFLICT" | "PRODUCT_CATEGORY_GOVERNANCE_BLOCKED" | "PRODUCT_CATEGORY_BRAND_NAME" | "PRODUCT_CATEGORY_CYCLE" | "PRODUCT_CATEGORY_DISABLED" | "PRODUCT_CATEGORY_HAS_ACTIVE_CHILDREN" | "PRODUCT_CATEGORY_SCHEMA_INVALID" | "PRODUCT_IMPORT_SNAPSHOT_STALE" | "PRODUCT_CODE_CONFLICT" | "PRODUCT_CATEGORY_NOT_TRADABLE" | "PRODUCT_ATTRIBUTES_INVALID" | "PRODUCT_UNIT_REQUIRED" | "PRODUCT_TRACKING_MODE_LOCKED" | "COMPANY_BANK_ACCOUNT_CONFLICT" | "BANK_ACCOUNT_OPENING_LOCKED" | "BANK_ACCOUNT_NUMBER_LOCKED" | "BANK_ACCOUNT_INACTIVE" | "COMPANY_PROFILE_CHANGE_STALE" | "COMPANY_PROFILE_TAX_CONFLICT" | "BANK_ACCOUNT_DISABLE_BLOCKED" | "WAREHOUSE_CODE_CONFLICT" | "WAREHOUSE_OPERATION_NOT_ALLOWED" | "WAREHOUSE_DISABLE_BLOCKED" | "WAREHOUSE_CAPABILITY_INVALID" | "CUSTOMER_NO_CONFLICT" | "CUSTOMER_UNAVAILABLE" | "VERSION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_IN_PROGRESS" | "IDEMPOTENCY_REPLAY_FAILED" | "IDEMPOTENCY_RETRYABLE" | "VALIDATION_ERROR" | "INTERNAL_ERROR" | "HTTP_ERROR" | "FILE_INVALID" | "FILE_NOT_AVAILABLE" | "FILE_STORAGE_UNAVAILABLE" | "SELF_ESCALATION_DENIED" | "AUDIT_WRITE_FAILED" | "AUDIT_ACCESS_DENIED" | "AUDIT_EVENT_INVALID" | "AUTH_INVALID_CREDENTIALS" | "AUTH_INVALID_MFA" | "AUTH_ORIGIN_REJECTED" | "AUTH_REFRESH_REUSED" | "AUTH_PASSWORD_POLICY" | "MFA_REQUIRED" | "DATA_SCOPE_UNAVAILABLE" | "SEPARATION_OF_DUTIES";
         /** ErrorResponse */
         ErrorResponse: {
             code: components["schemas"]["ErrorCode"];
@@ -2836,6 +2947,24 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** ImpactPreview */
+        ImpactPreview: {
+            /** Version No */
+            version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "move" | "disable" | "schema";
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Attribute Schema */
+            attribute_schema?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ImportFile */
         ImportFile: {
@@ -2931,8 +3060,25 @@ export interface components {
         Move: {
             /** Version No */
             version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
+            /** Review Id */
+            review_id?: string | null;
             /** Parent Id */
             parent_id: string | null;
+        };
+        /** MoveReview */
+        MoveReview: {
+            /** Version No */
+            version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Reason */
+            reason: string;
         };
         /** NumberRequest */
         NumberRequest: {
@@ -3953,6 +4099,8 @@ export interface components {
         Update: {
             /** Version No */
             version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
             /** Name */
             name?: string | null;
             /** Sort Order */
@@ -4037,11 +4185,6 @@ export interface components {
             mfa_required: boolean;
             /** Mfa Enabled */
             mfa_enabled: boolean;
-            /** Version No */
-            version_no: number;
-        };
-        /** Version */
-        Version: {
             /** Version No */
             version_no: number;
         };
@@ -4221,12 +4364,29 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Version */
+        yihe_api__bank_accounts__router__Version: {
+            /** Version No */
+            version_no: number;
+        };
         /** Reject */
         yihe_api__company_profile__router__Reject: {
             /** Version No */
             version_no: number;
             /** Reason */
             reason: string;
+        };
+        /** Version */
+        yihe_api__company_profile__router__Version: {
+            /** Version No */
+            version_no: number;
+        };
+        /** Version */
+        yihe_api__product_categories__router__Version: {
+            /** Version No */
+            version_no: number;
+            /** Impact Fingerprint */
+            impact_fingerprint?: string | null;
         };
         /** Reject */
         yihe_api__products__imports__Reject: {
@@ -12931,7 +13091,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__product_categories__router__Version"];
             };
         };
         responses: {
@@ -13058,12 +13218,264 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__product_categories__router__Version"];
             };
         };
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewProductCategoryImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpactPreview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryImpact"];
+                };
+            };
+            /** @description 请求格式有误。 */
+            400: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后重试。 */
+            401: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 你没有权限执行此操作。 */
+            403: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到请求的资源。 */
+            404: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 此资源不支持该请求方法。 */
+            405: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账户仍为默认账户或存在资金依赖，不能停用。 */
+            409: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请检查填写的字段。 */
+            422: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 系统暂时无法处理此请求，请稍后重试。 */
+            500: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他错误响应 */
+            default: {
+                headers: {
+                    /** @description 请求追踪 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reviewProductCategoryMove: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19051,7 +19463,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"];
             };
         };
         responses: {
@@ -19178,7 +19590,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"];
             };
         };
         responses: {
@@ -19681,7 +20093,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
             };
         };
         responses: {
@@ -19809,7 +20221,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__bank_accounts__router__Version"] | components["schemas"]["yihe_api__bank_accounts__router__Reject"];
             };
         };
         responses: {
@@ -21789,7 +22201,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__company_profile__router__Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
             };
         };
         responses: {
@@ -21916,7 +22328,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
+                "application/json": components["schemas"]["yihe_api__company_profile__router__Version"] | components["schemas"]["yihe_api__company_profile__router__Reject"];
             };
         };
         responses: {

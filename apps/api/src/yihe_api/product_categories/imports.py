@@ -33,6 +33,8 @@ from yihe_api.product_categories.router import (
     MODULE,
     PATH,
     Create,
+    assert_category_can_gain_child,
+    assert_root_is_not_brand,
     audit,
     flush,
     load,
@@ -308,7 +310,11 @@ def commit(
         code_to_id = {row.code: row.id for row in rows.values()}
         for entry, parent, _ in entries:
             id = code_to_id.get(entry.code)
+            if not parent:
+                assert_root_is_not_brand(tx, actor.company_id, entry.name)
             if id is None:
+                if parent:
+                    assert_category_can_gain_child(tx, actor.company_id, code_to_id[parent])
                 id = uuid4()
                 row = ProductCategory(
                     id=id,
