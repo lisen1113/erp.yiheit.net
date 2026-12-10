@@ -75,10 +75,11 @@ def execute(
         response = dispatch(db, request, operation, payload, work)
         db.commit()
     except SQLAlchemyError as exc:
+        database_failure = exc
         db.rollback()
 
         def failed_work(tx: Session, actor: Actor) -> Success:
-            raise exc
+            raise database_failure
 
         # Check for a durable reply if the commit outcome was uncertain. If it
         # rolled back, store a terminal reply without invoking the merge again.
