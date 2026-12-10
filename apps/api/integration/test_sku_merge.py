@@ -151,6 +151,30 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
     approved = write(client, reviewer, "POST", item + "/approve", {"version_no": 1})
     assert approved.status_code == 200, approved.text
     assert write(client, reviewer, "POST", item + "/commit", {"version_no": 2}).status_code == 403
+    stale_key = str(uuid4())
+    with monkeypatch.context() as override:
+        override.setitem(service.FACT_PROVIDERS, "inventory", lambda db, sku: "PRESENT")
+        stale = write(client, maker, "POST", item + "/commit", {"version_no": 2}, stale_key)
+        assert stale.status_code == 409
+    identifier = UUID(submit.json()["resource_id"])
+    with session_factory().begin() as db:
+        blocked = db.scalar(
+            select(AuditLog).where(
+                AuditLog.entity_id == identifier,
+                AuditLog.action == "merge.blocked",
+                AuditLog.reason == "PREVIEW_STALE",
+            )
+        )
+        assert blocked is not None
+        audit_ids = set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+    stale_replay = write(client, maker, "POST", item + "/commit", {"version_no": 2}, stale_key)
+    assert stale_replay.json() == stale.json()
+    assert stale_replay.headers["Idempotency-Replayed"] == "true"
+    with session_factory().begin() as db:
+        assert (
+            set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+            == audit_ids
+        )
     original_event = router.event
 
     def failed_commit(db, request, actor, action, id, **kwargs):
@@ -164,7 +188,6 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
         override.setattr(router, "event", failed_commit)
         failure = write(client, maker, "POST", item + "/commit", {"version_no": 2}, failed_key)
         assert failure.status_code == 500
-    identifier = UUID(submit.json()["resource_id"])
     with session_factory().begin() as db:
         audit = db.scalar(
             select(AuditLog).where(
