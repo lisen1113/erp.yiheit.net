@@ -116,6 +116,8 @@ def capture_description_snapshot(
     """Capture inside the caller's business transaction and return the snapshot reference."""
     company = actor.company_id
     sku, template, variants, values, errors = resolve(db, company, sku_id, lock=True)
+    if sku.status == "MERGED":
+        raise FinalFailure(ErrorCode.CONFLICT)
     if sku.version_no != version_no:
         raise FinalFailure(ErrorCode.VERSION_CONFLICT)
     result = render(variant, variants[variant], values)

@@ -94,6 +94,7 @@ def audit_change(
     after: Mapping[str, object] | None = None,
     metadata: Mapping[str, object] | None = None,
     source: Source = Source.API,
+    result: str = "SUCCESS",
     request: Request | None = None,
 ) -> AuditLog:
     if actor is not None and actor.company_id != company_id:
@@ -120,7 +121,7 @@ def audit_change(
         entity_type=entity_type,
         entity_id=entity_id,
         entity_ref=entity_ref,
-        result="SUCCESS",
+        result=result,
         reason=reason,
         before_data=old or None,
         after_data=new or None,

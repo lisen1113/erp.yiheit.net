@@ -7,6 +7,7 @@ import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
 import { createAuthSession } from "../../lib/auth-session";
 import { permissionState } from "../../lib/authorization";
 import { Descriptions } from "./descriptions";
+import { SkuDedup } from "./sku-dedup";
 
 type Grants = components["schemas"]["EffectivePermissions"];
 type Row = { id: string; version_no: number; [key: string]: unknown };
@@ -26,6 +27,7 @@ const modes = ["quantity", "serial", "batch", "non_stock"].map(value => ({value}
 export default function Products() {
   const [auth] = useState(createAuthSession);
   const [showDescriptions, setShowDescriptions] = useState(false);
+  const [showDedup, setShowDedup] = useState(false);
   const [grants, setGrants] = useState<Grants>();
   const [challenge, setChallenge] = useState<components["schemas"]["Challenge"]>();
   const [setupUri, setSetupUri] = useState<string>();
@@ -224,13 +226,17 @@ export default function Products() {
       <Button type="primary" htmlType="submit">登录</Button>
     </Form> : <>
       <Button onClick={() => void auth.logout().catch(fail).finally(() => {
-        setGrants(undefined); setData({}); setEditing(undefined); setRequests(undefined);
+        setGrants(undefined); setShowDedup(false); setData({}); setEditing(undefined); setRequests(undefined);
         setReport(undefined); setFile(undefined); setBatch(undefined); pending.current = null;
       })}>退出</Button>
-      {can("view") && <Button onClick={() => setShowDescriptions(value => !value)}>
+      {can("view") && <Button onClick={() => { setShowDescriptions(value => !value); setShowDedup(false); }}>
         {showDescriptions ? "返回商品档案" : "SKU 标准描述"}
       </Button>}
-      {showDescriptions ? <Descriptions categories={leaves} skus={options("skus", "sku_no")}
+      {can("dedup.view") && <Button onClick={() => { setShowDedup(value => !value); setShowDescriptions(false); }}>
+        {showDedup ? "返回商品档案" : "SKU去重治理"}
+      </Button>}
+      {showDedup ? <SkuDedup skus={options("skus", "sku_no")} headers={headers} can={can} refreshSkus={() => load("skus")} /> :
+        showDescriptions ? <Descriptions categories={leaves} skus={options("skus", "sku_no")}
         headers={headers} editable={can("edit")} publishable={can("catalog.approve")} /> : <>
       <Tabs activeKey={tab} items={sections.filter(item => item.key === "import" ? (can("import") || can("import.approve")) :
         item.key !== "legacy-mappings" || can("legacy_mapping.manage"))} onChange={key => {

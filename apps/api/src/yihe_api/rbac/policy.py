@@ -132,6 +132,9 @@ WAREHOUSE_GRANTS = {
     ),
 }
 HIGH_PERMISSIONS = SOD_ACTIONS | {
+    "product.merge.submit",
+    "product.merge.approve",
+    "product.merge.execute",
     "bank_account.key_rotation.view",
     "bank_account.key_rotation.execute",
     PARTNER_FULL,
@@ -167,6 +170,7 @@ PERMISSIONS = (
             BANK_MASKED,
             "company.profile.view",
             "template.manage",
+            "product.dedup.view",
             "file_asset.upload",
             "file_asset.view",
             "file_asset.download",
@@ -205,6 +209,7 @@ SYSTEM_ROLES = {
             "company.profile.view",
             "company.profile.edit",
             "template.manage",
+            "product.dedup.view",
             "file_asset.upload",
             "file_asset.view",
             "file_asset.download",
