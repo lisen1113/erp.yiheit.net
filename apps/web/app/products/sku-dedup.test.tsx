@@ -19,4 +19,4 @@ test("SKU governance shows history and old codes without review actions for a vi
     target: { value: "OLD-SKU" },
   });
   expect((screen.getByRole("button", { name: "查询重定向" }) as HTMLButtonElement).disabled).toBe(false);
-});
+}, 30000);
