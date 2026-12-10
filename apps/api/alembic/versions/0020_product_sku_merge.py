@@ -183,7 +183,7 @@ def upgrade() -> None:
     op.execute("""
         CREATE FUNCTION guard_sku_redirect() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
-            IF OLD.status = 'MERGED' THEN
+            IF TG_OP <> 'INSERT' AND OLD.status = 'MERGED' THEN
                 RAISE EXCEPTION 'Merged SKU is immutable' USING ERRCODE = '23514';
             END IF;
             IF TG_OP = 'DELETE' THEN
@@ -203,7 +203,7 @@ def upgrade() -> None:
         $$
     """)
     op.execute("""
-        CREATE TRIGGER protect_sku_redirect BEFORE UPDATE OR DELETE ON product_sku
+        CREATE TRIGGER protect_sku_redirect BEFORE INSERT OR UPDATE OR DELETE ON product_sku
         FOR EACH ROW EXECUTE FUNCTION guard_sku_redirect()
     """)
 

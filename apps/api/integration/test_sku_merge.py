@@ -4,7 +4,8 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from test_products import ROOT, create, model
 from test_products import auth_env as auth_env
 from test_products import catalog as catalog
@@ -206,6 +207,16 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
         {"source_sku_id": pair["target_sku_id"], "target_sku_id": pair["source_sku_id"]},
     )
     assert "TARGET_NOT_ACTIVE" in result["impact"]["blockers"]
+    with pytest.raises(IntegrityError, match="Redirect must point to an active SKU"):
+        with session_factory().begin() as db:
+            db.execute(
+                text("""
+                UPDATE product_sku SET status = 'MERGED', redirect_sku_id = :source,
+                    is_active = false, allow_purchase = false, allow_sale = false
+                WHERE id = :target
+            """),
+                {"source": UUID(pair["source_sku_id"]), "target": UUID(pair["target_sku_id"])},
+            )
 
 
 def test_normalized_mpn_candidate_and_different_mpn_block(governance):
