@@ -11,7 +11,10 @@ from test_products import catalog as catalog
 from test_suppliers import write
 from yihe_api.audit.models import AuditLog
 from yihe_api.auth.router import session_factory
+from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.product_dedup import router, service
+from yihe_api.product_descriptions.models import DescriptionSnapshot, DescriptionTemplate
+from yihe_api.products.models import LegacyProductMap, ProductSKU
 
 MERGES = ROOT + "/sku-merges"
 
@@ -94,7 +97,45 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
         "FACT_PROVIDERS",
         {domain: lambda db, sku: "VERIFIED_NONE" for domain in service.DOMAINS},
     )
+    with session_factory().begin() as db:
+        source = db.get(ProductSKU, UUID(pair["source_sku_id"]))
+        model = service.get(db, service.ProductSPU, source.company_id, source.spu_id)
+        template = DescriptionTemplate(
+            company_id=source.company_id,
+            category_id=model.category_id,
+            revision=1,
+            variants={},
+            created_by=source.created_by,
+            updated_by=source.created_by,
+        )
+        db.add(template)
+        db.flush()
+        original_snapshot = DescriptionSnapshot(
+            company_id=source.company_id,
+            sku_id=source.id,
+            template_id=template.id,
+            template_revision=1,
+            language="zh",
+            kind="short",
+            description="合成历史描述",
+            input_sha256="a" * 64,
+            manufacturer_part_no=None,
+        )
+        original_mapping = LegacyProductMap(
+            company_id=source.company_id,
+            legacy_system="SYNTHETIC",
+            legacy_product_id="OLD-CODE",
+            legacy_name="Synthetic original",
+            target_sku_id=source.id,
+            created_by=source.created_by,
+            updated_by=source.created_by,
+        )
+        db.add_all([original_snapshot, original_mapping])
+        db.flush()
+        snapshot_id, mapping_id = original_snapshot.id, original_mapping.id
     result = preview(client, maker, pair)
+    assert result["impact"]["source_mappings"] == 1
+    assert result["impact"]["source_snapshots"] == 1
     assert not result["impact"]["blockers"]
     payload = {**pair, "preview_id": result["preview_id"], "reason": "synthetic test"}
     key = str(uuid4())
@@ -110,6 +151,21 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
     approved = write(client, reviewer, "POST", item + "/approve", {"version_no": 1})
     assert approved.status_code == 200, approved.text
     assert write(client, reviewer, "POST", item + "/commit", {"version_no": 2}).status_code == 403
+    original_event = router.event
+
+    def failed_commit(db, request, actor, action, id, **kwargs):
+        result = original_event(db, request, actor, action, id, **kwargs)
+        if action == "merge.committed":
+            raise ApiError(ErrorCode.INTERNAL_ERROR)
+        return result
+
+    with monkeypatch.context() as override:
+        override.setattr(router, "event", failed_commit)
+        failure = write(client, maker, "POST", item + "/commit", {"version_no": 2})
+        assert failure.status_code == 500
+    source_url = ROOT + "/skus/" + pair["source_sku_id"]
+    assert client.get(source_url, headers=maker).json()["status"] == "ACTIVE"
+    assert client.get(MERGES, headers=maker).json()[0]["status"] == "APPROVED"
     commit_key = str(uuid4())
     result = write(client, maker, "POST", item + "/commit", {"version_no": 2}, commit_key)
     assert result.status_code == 200, result.text
@@ -119,6 +175,12 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
     )
     old = client.get(ROOT + "/skus/" + pair["source_sku_id"], headers=maker).json()
     new = client.get(ROOT + "/skus/" + pair["target_sku_id"], headers=maker).json()
+    with session_factory().begin() as db:
+        snapshot = db.get(DescriptionSnapshot, snapshot_id)
+        mapping = db.get(LegacyProductMap, mapping_id)
+        assert snapshot.sku_id == mapping.target_sku_id == UUID(pair["source_sku_id"])
+        assert snapshot.description == "合成历史描述"
+        assert mapping.legacy_product_id == "OLD-CODE"
     assert old["status"] == "MERGED"
     assert not old["allow_purchase"] and not old["allow_sale"]
     assert new["attributes"] == base["attributes"]
@@ -128,9 +190,77 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
     redirect = client.get(ROOT + "/sku-redirect", headers=maker, params={"code": "old-sku"}).json()
     assert redirect["canonical_id"] == pair["target_sku_id"]
     assert redirect["original_id"] == pair["source_sku_id"]
+    assert (
+        client.get(ROOT + "/sku-redirect", headers=maker, params={"alias": "old-sku"}).json()
+        == redirect
+    )
+    assert (
+        write(
+            client, maker, "POST", source_url + "/enable", {"version_no": old["version_no"]}
+        ).status_code
+        == 409
+    )
     result = preview(
         client,
         maker,
         {"source_sku_id": pair["target_sku_id"], "target_sku_id": pair["source_sku_id"]},
     )
     assert "TARGET_NOT_ACTIVE" in result["impact"]["blockers"]
+
+
+def test_normalized_mpn_candidate_and_different_mpn_block(governance):
+    client, maker, _, pair, base = governance
+    for sku_no, mpn in (("MPN-1", "PART-ALFA"), ("MPN-2", "part-alfa"), ("MPN-3", "OTHER")):
+        id = create(
+            client,
+            maker,
+            ROOT + "/skus",
+            {**base, "sku_no": sku_no, "manufacturer_part_no": mpn},
+        )
+        pair[sku_no] = id
+    result = write(client, maker, "POST", ROOT + "/duplicate-check", {"sku_id": pair["MPN-1"]})
+    by_id = {row["sku"]["id"]: row["reason"] for row in result.json()}
+    assert by_id[pair["MPN-2"]] == "EXACT_MPN"
+    assert by_id[pair["MPN-3"]] == "SUSPECTED_DUPLICATE"
+    result = preview(
+        client,
+        maker,
+        {
+            "source_sku_id": pair["MPN-1"],
+            "target_sku_id": pair["MPN-3"],
+        },
+    )
+    assert "MPN_DIFFERENT" in result["impact"]["blockers"]
+
+
+def test_same_sku_and_company_isolation(governance):
+    from test_authorization import create_company, create_user, grant
+
+    client, maker, _, pair, _ = governance
+    with session_factory().begin() as db:
+        outsider, _, headers = create_user(db, create_company(db), verified=True)
+        for permission in ["product.dedup.view", "product.merge.submit"]:
+            grant(db, outsider, permission, "company")
+    response = write(
+        client,
+        maker,
+        "POST",
+        MERGES + "/preview",
+        {
+            **pair,
+            "target_sku_id": pair["source_sku_id"],
+        },
+    )
+    assert response.status_code == 409
+    response = write(client, headers, "POST", MERGES + "/preview", pair)
+    assert response.status_code == 404
+    response = write(
+        client,
+        headers,
+        "POST",
+        ROOT + "/duplicate-check",
+        {
+            "sku_id": pair["source_sku_id"],
+        },
+    )
+    assert response.status_code == 404

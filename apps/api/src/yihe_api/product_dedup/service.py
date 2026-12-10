@@ -152,7 +152,10 @@ def candidates(db: Session, company: UUID, sku_id: UUID) -> list[Candidate]:
         ProductAlias.company_id == company,
         ProductAlias.normalized_text.in_([name, normalized(source.sku_no)]),
     )
-    alias_ids = set(db.scalars(alias_query))
+    alias_ids = {
+        canonical_sku(db, company, get(db, ProductSKU, company, alias_id))[0].id
+        for alias_id in set(db.scalars(alias_query))
+    }
     matches: list[Candidate] = []
     query = (
         select(ProductSKU, ProductSPU)
@@ -242,6 +245,11 @@ def analyze(
         key.startswith("attr.") for key in diff
     ):
         blockers.append("SPECIFICATIONS_DIFFERENT")
+    if not (source.manufacturer_part_no and target.manufacturer_part_no):
+        required = rules(lineage(rows, one(rows, a.category_id)))["required"]
+        source_fingerprint = fingerprint(source, a, required)
+        if not source_fingerprint or source_fingerprint != fingerprint(target, b, required):
+            blockers.append("SPECIFICATIONS_UNVERIFIED")
     for sku, model in ((source, a), (target, b)):
         schema = rules(lineage(rows, one(rows, model.category_id)))
         if validate_attributes(schema, sku.attributes):

@@ -18762,8 +18762,9 @@ export interface operations {
     };
     resolveSkuRedirect: {
         parameters: {
-            query: {
-                code: string;
+            query?: {
+                code?: string | null;
+                alias?: string | null;
             };
             header?: never;
             path?: never;

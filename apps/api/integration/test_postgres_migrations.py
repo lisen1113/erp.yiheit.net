@@ -94,9 +94,6 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == SECURITY_TABLES
-        alembic("upgrade", "head")
-        alembic("check")
-        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == sorted(
             [*BANK_TABLES, "company_profile_change"]

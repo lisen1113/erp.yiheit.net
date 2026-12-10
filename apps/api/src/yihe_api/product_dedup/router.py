@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -381,7 +381,14 @@ def commit(
 
 
 @router.get("/sku-redirect", operation_id="resolveSkuRedirect")
-def redirect(code: Code64, db: DB, principal: Current) -> Redirect:
+def redirect(
+    db: DB,
+    principal: Current,
+    code: Code64 | None = None,
+    alias: str | None = Query(default=None, min_length=1, max_length=255),
+) -> Redirect:
+    if (code is None) == (alias is None):
+        raise ApiError(ErrorCode.VALIDATION_ERROR)
     principal.require("product.view")
     company = principal.user.company_id
     sku = db.scalar(
@@ -391,6 +398,27 @@ def redirect(code: Code64, db: DB, principal: Current) -> Redirect:
             ProductSKU.is_deleted.is_(False),
         )
     )
+    if alias is not None:
+        matching = list(
+            db.scalars(
+                select(ProductSKU)
+                .join(
+                    ProductAlias,
+                    (ProductAlias.sku_id == ProductSKU.id)
+                    & (ProductAlias.company_id == ProductSKU.company_id),
+                )
+                .where(
+                    ProductSKU.company_id == company,
+                    ProductSKU.is_deleted.is_(False),
+                    ProductAlias.normalized_text == service.normalized(alias),
+                )
+                .distinct()
+                .limit(2)
+            )
+        )
+        if len(matching) > 1:
+            raise ApiError(ErrorCode.CONFLICT)
+        sku = matching[0] if matching else None
     if sku is None:
         raise ApiError(ErrorCode.NOT_FOUND)
     target, redirects = service.canonical_sku(db, company, sku)
