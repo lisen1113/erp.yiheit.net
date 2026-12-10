@@ -76,8 +76,14 @@ def execute(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        audit_failure(request, actor_for(request), exc)
-        raise ApiError(ErrorCode.INTERNAL_ERROR) from None
+
+        def failed_work(tx: Session, actor: Actor) -> Success:
+            raise exc
+
+        # Check for a durable reply if the commit outcome was uncertain. If it
+        # rolled back, store a terminal reply without invoking the merge again.
+        with security_sessions().begin() as recovery_db:
+            return dispatch(recovery_db, request, operation, payload, failed_work)
     return response
 
 

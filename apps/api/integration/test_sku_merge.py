@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 from test_products import ROOT, create, model
 from test_products import auth_env as auth_env
 from test_products import catalog as catalog
@@ -212,6 +213,40 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
     source_url = ROOT + "/skus/" + pair["source_sku_id"]
     assert client.get(source_url, headers=maker).json()["status"] == "ACTIVE"
     assert client.get(MERGES, headers=maker).json()[0]["status"] == "APPROVED"
+
+    def fail_outer_commit(db):
+        db.execute(text("SELECT 1 / 0"))
+
+    outer_key = str(uuid4())
+    with monkeypatch.context() as override:
+        override.setattr(Session, "commit", fail_outer_commit)
+        failed_outer = write(client, maker, "POST", item + "/commit", {"version_no": 2}, outer_key)
+        assert failed_outer.status_code == 500, failed_outer.text
+    assert client.get(source_url, headers=maker).json()["status"] == "ACTIVE"
+    assert client.get(MERGES, headers=maker).json()[0]["status"] == "APPROVED"
+    with session_factory().begin() as db:
+        audit_ids = set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+        assert (
+            len(
+                list(
+                    db.scalars(
+                        select(AuditLog).where(
+                            AuditLog.entity_id == identifier,
+                            AuditLog.action == "merge.failed",
+                        )
+                    )
+                )
+            )
+            == 2
+        )
+    outer_replay = write(client, maker, "POST", item + "/commit", {"version_no": 2}, outer_key)
+    assert outer_replay.json() == failed_outer.json()
+    assert outer_replay.headers["Idempotency-Replayed"] == "true"
+    with session_factory().begin() as db:
+        assert (
+            set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+            == audit_ids
+        )
     commit_key = str(uuid4())
     result = write(client, maker, "POST", item + "/commit", {"version_no": 2}, commit_key)
     assert result.status_code == 200, result.text
