@@ -100,6 +100,16 @@ class ProductSKU(ProductMaster, Base):
         CheckConstraint(MODE_CHECK, name="tracking_mode"),
         CheckConstraint("default_tax_rate BETWEEN 0 AND 1", name="default_tax_rate"),
         Index("ix_product_sku_attributes", "attributes", postgresql_using="gin"),
+        reference("redirect_sku_id", "product_sku"),
+        CheckConstraint(
+            "redirect_sku_id IS NULL OR redirect_sku_id <> id", name="distinct_redirect"
+        ),
+        CheckConstraint(
+            "(status = 'ACTIVE' AND redirect_sku_id IS NULL) OR "
+            "(status = 'MERGED' AND redirect_sku_id IS NOT NULL AND NOT is_active "
+            "AND NOT allow_purchase AND NOT allow_sale)",
+            name="merge_state",
+        ),
     )
     sku_no: Mapped[str] = mapped_column(String(64))
     spu_id: Mapped[UUID] = mapped_column(index=True)
@@ -115,6 +125,8 @@ class ProductSKU(ProductMaster, Base):
     barcode: Mapped[str | None] = mapped_column(String(64))
     allow_purchase: Mapped[bool] = mapped_column(Boolean, server_default=true())
     allow_sale: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    status: Mapped[str] = mapped_column(String(8), server_default="ACTIVE")
+    redirect_sku_id: Mapped[UUID | None] = mapped_column(index=True)
 
 
 class TrackingModeChange(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):

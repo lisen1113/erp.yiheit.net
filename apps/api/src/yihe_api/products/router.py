@@ -114,6 +114,11 @@ def execute(
     return dispatch(db, request, Operation(f"{kind}.{action}", kind, id, path), payload, work)
 
 
+def require_unmerged(sku: ProductSKU) -> None:
+    if sku.status == "MERGED":
+        raise FinalFailure(ErrorCode.CONFLICT)
+
+
 def check_version(
     row: ProductMaster | TrackingModeChange | LegacyProductMap, payload: ProductVersion
 ) -> None:
@@ -136,14 +141,14 @@ def list_catalog(
     require(principal, "view")
     table = request.url.path.rsplit("/", 1)[-1]
     model = DIRECTORIES[table] if table in DIRECTORIES else ITEMS[table]
+    filters = [model.company_id == principal.user.company_id, model.is_deleted.is_(False)]
+    if model is ProductSKU:
+        filters.append(ProductSKU.status != "MERGED")
     return [
         fields(row)
         for row in db.scalars(
             select(model)
-            .where(
-                model.company_id == principal.user.company_id,
-                model.is_deleted.is_(False),
-            )
+            .where(*filters)
             .order_by(model.id)
             .offset(max(offset, 0))
             .limit(max(1, min(limit, 200)))
@@ -293,6 +298,7 @@ def update_sku(
     def work(tx: Session, actor: Actor) -> Success:
         load(tx, actor.company_id, lock=True)
         row = lock_product_sku(tx, actor.company_id, id)
+        require_unmerged(row)
         check_version(row, payload)
         spu = service.get(tx, ProductSPU, actor.company_id, row.spu_id)
         category = service.availability(tx, actor.company_id, spu.category_id)
@@ -335,6 +341,8 @@ def set_active(
     def work(tx: Session, actor: Actor) -> Success:
         row = service.get(tx, model, actor.company_id, id, lock=True)
         check_version(row, payload)
+        if isinstance(row, ProductSKU):
+            require_unmerged(row)
         row.is_active = action == "enable"
         stamp(row, actor)
         audit(
@@ -415,6 +423,7 @@ def request_tracking(
 
     def work(tx: Session, actor: Actor) -> Success:
         row = lock_product_sku(tx, actor.company_id, id)
+        require_unmerged(row)
         check_version(row, payload)
         if has_persisted_product_transactions(tx, row):
             raise FinalFailure(ErrorCode.PRODUCT_TRACKING_MODE_LOCKED)
@@ -473,6 +482,7 @@ def approve_tracking(
 
     def work(tx: Session, actor: Actor) -> Success:
         row = lock_product_sku(tx, actor.company_id, id)
+        require_unmerged(row)
         check_version(row, payload)
         change = service.get(
             tx, TrackingModeChange, actor.company_id, payload.request_id, lock=True
