@@ -235,7 +235,7 @@ export default function Products() {
       {can("dedup.view") && <Button onClick={() => { setShowDedup(value => !value); setShowDescriptions(false); }}>
         {showDedup ? "返回商品档案" : "SKU去重治理"}
       </Button>}
-      {showDedup ? <SkuDedup skus={options("skus", "sku_no")} headers={headers} can={can} /> :
+      {showDedup ? <SkuDedup skus={options("skus", "sku_no")} headers={headers} can={can} refreshSkus={() => load("skus")} /> :
         showDescriptions ? <Descriptions categories={leaves} skus={options("skus", "sku_no")}
         headers={headers} editable={can("edit")} publishable={can("catalog.approve")} /> : <>
       <Tabs activeKey={tab} items={sections.filter(item => item.key === "import" ? (can("import") || can("import.approve")) :

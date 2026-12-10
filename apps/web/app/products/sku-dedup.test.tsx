@@ -7,6 +7,9 @@ vi.mock("../../lib/api-client", () => ({
 }));
 
 test("SKU governance shows history and old codes without review actions for a viewer", () => {
+  vi.stubGlobal("matchMedia", vi.fn(() => ({
+    matches: false, addListener: vi.fn(), removeListener: vi.fn(),
+  })));
   render(<SkuDedup skus={[]} headers={() => ({})} can={() => false} />);
   expect(screen.getByText("SKU去重治理")).toBeTruthy();
   expect(screen.getByText("合并申请与历史")).toBeTruthy();

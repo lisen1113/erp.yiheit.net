@@ -17,6 +17,7 @@ type Props = {
   skus: Choice[];
   headers: () => Record<string, string>;
   can: (permission: string) => boolean;
+  refreshSkus?: () => Promise<void>;
 };
 const reasons = {
   EXACT_MPN: "同品牌原厂料号匹配",
@@ -61,7 +62,7 @@ function ImpactDetails({ impact }: { impact: Impact }) {
   </>;
 }
 
-export function SkuDedup({ skus, headers, can }: Props) {
+export function SkuDedup({ skus, headers, can, refreshSkus }: Props) {
   const [source, setSource] = useState<string>();
   const [target, setTarget] = useState<string>();
   const [matches, setMatches] = useState<Candidate[]>([]);
@@ -96,6 +97,12 @@ export function SkuDedup({ skus, headers, can }: Props) {
     await pending.current.operation.send();
     pending.current = null;
     setPreview(undefined);
+    if (path.endsWith("/commit")) {
+      setSource(undefined);
+      setTarget(undefined);
+      setMatches([]);
+      await refreshSkus?.();
+    }
     await history();
   }
 

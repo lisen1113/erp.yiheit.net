@@ -264,3 +264,40 @@ def test_same_sku_and_company_isolation(governance):
         },
     )
     assert response.status_code == 404
+
+
+def test_brand_and_tracking_block(governance):
+    from test_products import create
+    from yihe_api.products.models import ProductSPU
+
+    client, maker, _, pair, base = governance
+    incoming = create(
+        client, maker, ROOT + "/brands", {"code": "ALT", "name": "Other synthetic brand"}
+    )
+    with session_factory().begin() as db:
+        source = db.get(ProductSKU, UUID(pair["source_sku_id"]))
+        target = db.get(ProductSKU, UUID(pair["target_sku_id"]))
+        source.manufacturer_part_no = "SHARED-PART"
+        source_model = db.get(ProductSPU, source.spu_id)
+        model = ProductSPU(
+            company_id=source.company_id,
+            spu_no="ALT",
+            name=source_model.name,
+            brand_id=UUID(incoming),
+            category_id=source_model.category_id,
+            created_by=source.created_by,
+            updated_by=source.created_by,
+        )
+        db.add(model)
+        db.flush()
+        target.spu_id, target.brand_id = model.id, UUID(incoming)
+        target.manufacturer_part_no = "SHARED-PART"
+        target.tracking_mode = "serial"
+    result = write(
+        client, maker, "POST", ROOT + "/duplicate-check", {"sku_id": pair["source_sku_id"]}
+    )
+    assert result.status_code == 200, result.text
+    assert result.json() == []
+    blockers = preview(client, maker, pair)["impact"]["blockers"]
+    assert {"BRAND_DIFFERENT", "TRACKING_MODE_DIFFERENT"} <= set(blockers)
+    assert base["attributes"] == {"capacity": 2}
