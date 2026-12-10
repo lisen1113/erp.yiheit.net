@@ -1,25 +1,28 @@
 """Explain SKU candidates and govern stock-free merges with independent review."""
 
+import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from yihe_api.audit.models import AuditLog
-from yihe_api.audit.service import Actor, Category, audit_change
+from yihe_api.audit.service import Actor, Category, audit_change, security_sessions
 from yihe_api.auth.router import DB
 from yihe_api.errors import ApiError, ErrorCode
-from yihe_api.idempotency.service import FinalFailure, Success
-from yihe_api.master_data.router import Idempotency
+from yihe_api.idempotency.service import FinalFailure, Operation, Success
+from yihe_api.master_data.router import Idempotency, dispatch
 from yihe_api.product_categories.imports import actor_for
 from yihe_api.product_dedup import service
 from yihe_api.product_dedup.models import ProductAlias, ProductMergeRecord
 from yihe_api.products.models import ProductSKU
-from yihe_api.products.router import execute, stamp
+from yihe_api.products.router import stamp
 from yihe_api.products.schemas import Code64, ProductVersion
 from yihe_api.rbac.router import Current
 
@@ -27,6 +30,55 @@ router = APIRouter(prefix="/products", tags=["product-dedup"])
 PATH = "/api/v1/products"
 ENTITY = "product_merge_record"
 TTL = timedelta(minutes=30)
+
+
+def execute(
+    db: Session,
+    request: Request,
+    action: str,
+    path: str,
+    payload: dict[str, Any],
+    work: Callable[[Session, Actor], Success],
+    id: UUID,
+) -> Response:
+    def audit_failure(request: Request, actor: Actor, exc: SQLAlchemyError) -> None:
+        state = getattr(getattr(exc, "orig", None), "sqlstate", None)
+        reason = (
+            f"DATABASE_ERROR_{state}"
+            if isinstance(state, str) and re.fullmatch(r"[A-Z0-9]{5}", state)
+            else "DATABASE_ERROR"
+        )
+        with security_sessions().begin() as audit_db:
+            audit_change(
+                audit_db,
+                request=request,
+                actor=actor,
+                company_id=actor.company_id,
+                category=Category.MASTER_DATA,
+                action="merge.failed",
+                entity_type=ENTITY,
+                entity_id=id,
+                result="FAILURE",
+                reason=reason,
+                metadata={"idempotency_action": f"{ENTITY}.{action}"},
+            )
+
+    operation = Operation(
+        f"{ENTITY}.{action}",
+        ENTITY,
+        None if action == "submit" else id,
+        path,
+        audit_replays=False,
+        audit_database_failure=audit_failure,
+    )
+    try:
+        response = dispatch(db, request, operation, payload, work)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        audit_failure(request, actor_for(request), exc)
+        raise ApiError(ErrorCode.INTERNAL_ERROR) from None
+    return response
 
 
 class Pair(BaseModel):
@@ -270,7 +322,13 @@ def submit(
         return Success(ENTITY, row.id, status_code=201)
 
     return execute(
-        db, request, "submit", ENTITY, f"{PATH}/sku-merges", payload.model_dump(mode="json"), work
+        db,
+        request,
+        "submit",
+        f"{PATH}/sku-merges",
+        payload.model_dump(mode="json"),
+        work,
+        payload.source_sku_id,
     )
 
 
@@ -338,7 +396,6 @@ def transition(
         db,
         request,
         action,
-        ENTITY,
         f"{PATH}/sku-merges/{{id}}/{action}",
         payload.model_dump(mode="json"),
         work,

@@ -13,6 +13,7 @@ from fastapi import Request
 from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 
@@ -50,6 +51,8 @@ class Operation:
     target_id: UUID | None
     normalized_path: str
     retention: Retention = Retention.STANDARD
+    audit_replays: bool = True
+    audit_database_failure: Callable[[Request, Actor, SQLAlchemyError], None] | None = None
 
     def object_scope(self) -> str:
         if not ENTITY.fullmatch(self.entity_type) or not ACTION.fullmatch(self.action):
@@ -251,7 +254,8 @@ def execute(
         if row.status == Status.COMPLETED:
             if row.response_body is None or row.response_status is None:
                 raise ApiError(ErrorCode.IDEMPOTENCY_REPLAY_FAILED)
-            event("replayed")
+            if operation.audit_replays:
+                event("replayed")
             return JSONResponse(
                 row.response_body,
                 status_code=row.response_status,
@@ -260,7 +264,14 @@ def execute(
         if row.status == Status.FAILED_FINAL:
             if row.error_code is None:
                 raise ApiError(ErrorCode.IDEMPOTENCY_REPLAY_FAILED)
-            event("replayed")
+            if operation.audit_replays:
+                event("replayed")
+            if row.response_body is not None and row.response_status is not None:
+                return JSONResponse(
+                    row.response_body,
+                    status_code=row.response_status,
+                    headers={REPLAY_HEADER: "true"},
+                )
             return error_response(ErrorCode(row.error_code), headers={REPLAY_HEADER: "true"})
         if row.status != Status.FAILED_RETRYABLE:
             raise ApiError(ErrorCode.IDEMPOTENCY_REPLAY_FAILED)
@@ -269,6 +280,18 @@ def execute(
         row.trace_id = current_trace()
         row.version_no += 1
     event("created")
+
+    def fail_final(code: ErrorCode) -> JSONResponse:
+        response = error_response(code)
+        row.status = Status.FAILED_FINAL
+        row.error_code = code.value
+        row.response_status = response.status_code
+        row.completed_at = datetime.now(UTC)
+        row.version_no += 1
+        if not operation.audit_replays:
+            row.response_body = json.loads(bytes(response.body))
+        event("failed")
+        return response
 
     def reject_handler_commit(session: Session) -> None:
         nested = session.get_nested_transaction()
@@ -286,13 +309,12 @@ def execute(
                 sqlalchemy_event.remove(db, "before_commit", reject_handler_commit)
     except FinalFailure as exc:
         exc.audit_rejection(db, request, actor)
-        row.status = Status.FAILED_FINAL
-        row.error_code = exc.code.value
-        row.response_status = ERRORS[exc.code][0]
-        row.completed_at = datetime.now(UTC)
-        row.version_no += 1
-        event("failed")
-        return error_response(exc.code)
+        return fail_final(exc.code)
+    except SQLAlchemyError as exc:
+        if operation.audit_database_failure is None or not db.is_active:
+            raise
+        operation.audit_database_failure(request, actor, exc)
+        return fail_final(ErrorCode.INTERNAL_ERROR)
     except RolledBackRetry:
         row.status = Status.FAILED_RETRYABLE
         row.error_code = ErrorCode.IDEMPOTENCY_RETRYABLE.value

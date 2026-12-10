@@ -12,7 +12,6 @@ from test_products import catalog as catalog
 from test_suppliers import write
 from yihe_api.audit.models import AuditLog
 from yihe_api.auth.router import session_factory
-from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.product_dedup import router, service
 from yihe_api.product_descriptions.models import DescriptionSnapshot, DescriptionTemplate
 from yihe_api.products.models import LegacyProductMap, ProductSKU
@@ -157,23 +156,53 @@ def test_candidate_reasons_and_controlled_commit(governance, monkeypatch):
     def failed_commit(db, request, actor, action, id, **kwargs):
         result = original_event(db, request, actor, action, id, **kwargs)
         if action == "merge.committed":
-            raise ApiError(ErrorCode.INTERNAL_ERROR)
+            db.execute(text("SELECT 1 / 0"))
         return result
 
+    failed_key = str(uuid4())
     with monkeypatch.context() as override:
         override.setattr(router, "event", failed_commit)
-        failure = write(client, maker, "POST", item + "/commit", {"version_no": 2})
+        failure = write(client, maker, "POST", item + "/commit", {"version_no": 2}, failed_key)
         assert failure.status_code == 500
+    identifier = UUID(submit.json()["resource_id"])
+    with session_factory().begin() as db:
+        audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.entity_id == identifier,
+                AuditLog.action == "merge.failed",
+            )
+        )
+        assert audit is not None
+        assert audit.result == "FAILURE"
+        assert audit.reason == "DATABASE_ERROR_22012"
+        assert audit.details["idempotency_action"] == "product_merge_record.commit"
+        audit_ids = set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+    replay = write(client, maker, "POST", item + "/commit", {"version_no": 2}, failed_key)
+    assert replay.status_code == 500
+    assert replay.json() == failure.json()
+    assert replay.headers["Idempotency-Replayed"] == "true"
+    with session_factory().begin() as db:
+        assert (
+            set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+            == audit_ids
+        )
     source_url = ROOT + "/skus/" + pair["source_sku_id"]
     assert client.get(source_url, headers=maker).json()["status"] == "ACTIVE"
     assert client.get(MERGES, headers=maker).json()[0]["status"] == "APPROVED"
     commit_key = str(uuid4())
     result = write(client, maker, "POST", item + "/commit", {"version_no": 2}, commit_key)
     assert result.status_code == 200, result.text
+    with session_factory().begin() as db:
+        audit_ids = set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
     assert (
         write(client, maker, "POST", item + "/commit", {"version_no": 2}, commit_key).json()
         == result.json()
     )
+    with session_factory().begin() as db:
+        assert (
+            set(db.scalars(select(AuditLog.id).where(AuditLog.entity_id == identifier)))
+            == audit_ids
+        )
     old = client.get(ROOT + "/skus/" + pair["source_sku_id"], headers=maker).json()
     new = client.get(ROOT + "/skus/" + pair["target_sku_id"], headers=maker).json()
     with session_factory().begin() as db:
