@@ -5,12 +5,12 @@ import hashlib
 import json
 from datetime import UTC, datetime
 from io import BytesIO, StringIO
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID, uuid5
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from openpyxl import Workbook  # type: ignore[import-untyped]
 from openpyxl.utils.exceptions import InvalidFileException  # type: ignore[import-untyped]
 from pydantic import BaseModel, Field, ValidationError
@@ -74,13 +74,17 @@ COLUMNS = (
 )
 
 
+TEMPLATE_VERSION = "1"
+VERSIONED_COLUMNS = (*COLUMNS, "template_version")
+
+
 @router.get("/templates/{category_id}", operation_id="downloadProductTemplate")
 def template(category_id: UUID, db: DB, principal: Current, format: Format = "xlsx") -> Response:
     require(principal, "import")
     category = service.availability(db, principal.user.company_id, category_id)
     if format == "csv":
         output = StringIO(newline="")
-        csv.writer(output).writerow(COLUMNS)
+        csv.writer(output).writerow(VERSIONED_COLUMNS)
         data = output.getvalue().encode("utf-8-sig")
         media = "text/csv; charset=utf-8"
     else:
@@ -88,7 +92,7 @@ def template(category_id: UUID, db: DB, principal: Current, format: Format = "xl
         sheet = book.active
         assert sheet is not None
         sheet.title = "Products"
-        sheet.append(COLUMNS)
+        sheet.append(VERSIONED_COLUMNS)
         for cell in sheet[1]:
             sheet.column_dimensions[cell.column_letter].number_format = "@"
             sheet.column_dimensions[cell.column_letter].width = 25
@@ -100,7 +104,10 @@ def template(category_id: UUID, db: DB, principal: Current, format: Format = "xl
     return Response(
         data,
         media_type=media,
-        headers={"Content-Disposition": f'attachment; filename="products-{category.id}.{format}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="products-{category.id}.{format}"',
+            "X-Template-Version": TEMPLATE_VERSION,
+        },
     )
 
 
@@ -119,6 +126,7 @@ def flag(value: str) -> bool:
 
 
 class ProductPreview(Preview):
+    total_errors: int = 0
     new_spus: int = 0
     existing_spu_skus: int = 0
     batch_id: UUID | None = None
@@ -139,7 +147,7 @@ def process(
                 data,
                 max_rows=MAX_IMPORT_ROWS,
                 max_expanded_bytes=24 * 1024 * 1024,
-                max_columns=len(COLUMNS) + 1,
+                max_columns=len(VERSIONED_COLUMNS) + 1,
                 reject_external_parts=True,
             )
         )
@@ -151,7 +159,8 @@ def process(
             ImportIssue(row=1, field="file", code="INVALID_FILE", message="无法读取商品导入文件")
         )
         return report, plan
-    if not rows or tuple(v for v in rows[0][1] if v is not None) != COLUMNS:
+    columns = tuple(rows[0][1]) if rows else ()
+    if columns not in (COLUMNS, VERSIONED_COLUMNS) or (rows and rows[0][2]):
         report.errors.append(
             ImportIssue(
                 row=1, field="file", code="INVALID_HEADER", message="请使用标准商品主数据模板"
@@ -184,7 +193,7 @@ def process(
             report.errors.append(
                 ImportIssue(
                     row=number,
-                    field=COLUMNS[oversized] if oversized < len(COLUMNS) else "file",
+                    field=str(columns[oversized]) if oversized < len(columns) else "file",
                     code="CELL_TOO_LONG",
                     message="单元格内容超出长度限制。",
                 )
@@ -194,12 +203,22 @@ def process(
             continue
         field = "file"
         try:
-            if formulas or len(cells) > len(COLUMNS):
+            if formulas or len(cells) > len(columns):
                 raise ValueError("Invalid shape")
             values = {
                 k: str(v).strip() if v is not None else ""
-                for k, v in zip(COLUMNS, cells, strict=False)
+                for k, v in zip(columns, cells, strict=False)
             }
+            if columns == VERSIONED_COLUMNS and values.get("template_version") != TEMPLATE_VERSION:
+                report.errors.append(
+                    ImportIssue(
+                        row=number,
+                        field="template_version",
+                        code="TEMPLATE_VERSION_UNSUPPORTED",
+                        message="请在每行填写模板版本 1。其他版本请下载当前模板后迁移。",
+                    )
+                )
+                continue
             with db.begin_nested():
                 field = "category_code"
                 category = db.scalar(
@@ -339,6 +358,11 @@ def process(
                 ).model_dump(mode="json")
                 record = {
                     "input": normalized_sku,
+                    **(
+                        {"source_row": number, "template_version": TEMPLATE_VERSION}
+                        if columns == VERSIONED_COLUMNS
+                        else {}
+                    ),
                     "spu_id": str(spu.id),
                     "spu_version": spu.version_no,
                     "category_id": str(category.id),
@@ -392,6 +416,19 @@ def process(
         report.errors.append(
             ImportIssue(row=2, field="file", code="EMPTY_FILE", message="没有商品数据行")
         )
+    if report.errors:
+        identifiers = {}
+        for number, cells, formulas in rows[1:]:
+            identifiers[number] = {
+                name: str(cells[index])[:128]
+                for name in ("sku_no", "manufacturer_part_no")
+                if (index := columns.index(name)) < len(cells)
+                and index not in formulas
+                and cells[index] is not None
+            }
+        plan["issues"] = [
+            {**issue.model_dump(), **identifiers.get(issue.row, {})} for issue in report.errors
+        ]
     return report, plan
 
 
@@ -468,8 +505,8 @@ def preview(
     actor = actor_for(request)
     data = decode(payload, max_file=MAX_IMPORT_FILE)
     result, plan = inspect_upload(db, actor, payload.format, data)
-    if result.errors:
-        return result
+    if result.errors and "issues" not in plan:
+        plan["issues"] = [issue.model_dump() for issue in result.errors]
     source_hash = hashlib.sha256(data).hexdigest()
     normalized_hash = digest(plan)
     preview_hash = digest([source_hash, payload.format, normalized_hash])
@@ -484,7 +521,9 @@ def preview(
         normalized_payload=plan,
         created_by=actor.user_id,
         updated_by=actor.user_id,
-        row_count=result.creates,
+        row_count=result.creates + len({issue.row for issue in result.errors}),
+        status="FAILED" if result.errors else "PREVIEWED",
+        failure_code="VALIDATION_ERROR" if result.errors else None,
         spu_count=result.new_spus,
         sku_count=result.creates,
         existing_spu_sku_count=result.existing_spu_skus,
@@ -494,6 +533,8 @@ def preview(
     event(db, request, actor, batch, "previewed")
     result.batch_id, result.preview_token = batch.id, preview_hash
     result.normalized_payload_hash = normalized_hash
+    result.total_errors = len(result.errors)
+    result.errors = result.errors[:50]
     return result
 
 
@@ -551,7 +592,64 @@ def batches(db: DB, principal: Current) -> list[dict[str, Any]]:
 def detail(id: UUID, db: DB, principal: Current) -> dict[str, Any]:
     read_access(principal)
     batch = batch_for(db, principal.user.company_id, id)
-    return {**summary(batch), "normalized_payload": batch.normalized_payload}
+    return summary(batch)
+
+
+@router.get("/batches/{id}/rows", operation_id="listProductImportRows")
+def batch_rows(
+    id: UUID,
+    db: DB,
+    principal: Current,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    result: Literal["passed", "errors", "conflicts"] = "passed",
+) -> dict[str, Any]:
+    read_access(principal)
+    batch = batch_for(db, principal.user.company_id, id)
+    rows = (
+        batch.normalized_payload["skus"]
+        if result == "passed"
+        else batch.normalized_payload.get("issues", [])
+    )
+    if result == "conflicts":
+        rows = [row for row in rows if row["code"] in {"CONFLICT", "PRODUCT_CODE_CONFLICT"}]
+    return {"total": len(rows), "items": rows[offset : offset + limit]}
+
+
+def csv_text(value: object) -> str:
+    text = str(value)
+    if text.lstrip().startswith(("=", "+", "-", "@")) or (text and ord(text[0]) < 32):
+        return "'" + text
+    return text
+
+
+@router.get("/batches/{id}/errors", operation_id="downloadProductImportErrors")
+def batch_errors(id: UUID, db: DB, principal: Current) -> Response:
+    read_access(principal)
+    batch = batch_for(db, principal.user.company_id, id)
+    if batch.created_by != principal.user.id:
+        raise ApiError(ErrorCode.FORBIDDEN)
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(
+        ("原始行号", "SKU Code", "Part Number", "错误字段", "错误码", "中文原因", "建议处理方式")
+    )
+    for issue in batch.normalized_payload.get("issues", []):
+        writer.writerow(
+            [
+                csv_text(issue.get(key, ""))
+                for key in ("row", "sku_no", "manufacturer_part_no", "field", "code", "message")
+            ]
+            + ["修正对应字段并重新上传。"]
+        )
+    return Response(
+        output.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="sku-errors-{id}.csv"',
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/batches/{id}/source", operation_id="downloadProductImportSource")

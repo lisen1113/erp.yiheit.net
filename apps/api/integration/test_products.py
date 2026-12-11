@@ -265,7 +265,7 @@ def batch_action(client, headers, id, action, version, *, key=None, **extra):
     return write(client, headers, "POST", f"{url}/{action}", payload, key)
 
 
-@pytest.mark.parametrize("count", [1, 200])
+@pytest.mark.parametrize("count", [1, 200, 1000, 5000, 10000])
 def test_frozen_import_batch(catalog, count):
     client, maker, reviewer = catalog
     _, cat, _ = model(catalog, "serial")
@@ -306,7 +306,21 @@ def test_frozen_import_batch(catalog, count):
     batch = client.get(f"{IMPORT}/batches/{id}", headers=reviewer).json()
     assert batch["status"] == "COMMITTED" and batch["sku_count"] == count
     assert batch["source_file_sha256"] == hashlib.sha256(raw).hexdigest()
-    assert len(client.get(ROOT + "/skus?limit=200", headers=maker).json()) == count
+    total = 0
+    while total < count:
+        page = client.get(f"{ROOT}/skus?limit=200&offset={total}", headers=maker).json()
+        assert page
+        total += len(page)
+    assert total == count
+    assert client.get(f"{ROOT}/skus?limit=200&offset={count}", headers=maker).json() == []
+    if count >= 1000:
+        import resource
+
+        print(
+            f"T024 rows={count} preview_s={preview_seconds:.3f} commit_s={commit_seconds:.3f} "
+            f"peak_rss_kib={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} "
+            f"persisted_skus={total}"
+        )
 
 
 def test_existing_spu_and_stale_category(catalog):
