@@ -2407,6 +2407,17 @@ export interface components {
             /** Version No */
             version_no: number;
         };
+        /** Approve */
+        Approve: {
+            /** Version No */
+            version_no: number;
+            /** Preview Hash */
+            preview_hash: string;
+            /** Source File Sha256 */
+            source_file_sha256: string;
+            /** Duplicate Decisions */
+            duplicate_decisions?: components["schemas"]["DuplicateDecision"][];
+        };
         /** AssignmentView */
         AssignmentView: {
             /**
@@ -3198,6 +3209,18 @@ export interface components {
              * Format: uuid
              */
             sku_id: string;
+        };
+        /** DuplicateDecision */
+        DuplicateDecision: {
+            /** Row */
+            row: number;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "NEW" | "SKIP" | "REFER";
+            /** Reason */
+            reason: string;
         };
         /** EffectivePermissions */
         EffectivePermissions: {
@@ -20290,7 +20313,7 @@ export interface operations {
             query?: {
                 offset?: number;
                 limit?: number;
-                result?: "passed" | "errors" | "conflicts";
+                result?: "passed" | "errors" | "conflicts" | "suspected";
             };
             header?: never;
             path: {
@@ -20794,7 +20817,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BatchAction"];
+                "application/json": components["schemas"]["Approve"];
             };
         };
         responses: {

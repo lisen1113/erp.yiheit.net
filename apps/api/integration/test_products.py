@@ -571,3 +571,80 @@ def test_referenced_category_impact_and_historical_capture(catalog, monkeypatch)
         row.name = "更新后的分类名"
         db.flush()
         assert snapshot.category_path[-1][1] != row.name
+
+
+def test_import_template_version_pagination_and_error_download(catalog):
+    client, maker, reviewer = catalog
+    _, category, _ = model(catalog, "serial")
+    template = client.get(f"{IMPORT}/templates/{category}", headers=maker, params={"format": "csv"})
+    assert template.headers["X-Template-Version"] == "1"
+    assert (
+        next(csv.reader(StringIO(template.content.decode("utf-8-sig"))))[-1] == "template_version"
+    )
+    rows = list(csv.reader(StringIO(product_file(2).decode())))
+    rows[0].append("template_version")
+    rows[1].append("1")
+    rows[2].append("999")
+    data = StringIO()
+    csv.writer(data).writerows(rows)
+    result = upload(client, maker, data.getvalue().encode())
+    assert result["total_errors"] == 1
+    batch_id = result["batch_id"]
+    endpoint = f"{IMPORT}/batches/{batch_id}"
+    failures = client.get(f"{endpoint}/rows?result=errors&limit=1", headers=maker).json()
+    assert failures["total"] == 1
+    assert failures["items"][0]["row"] == 3
+    assert failures["items"][0]["code"] == "TEMPLATE_VERSION_UNSUPPORTED"
+    valid = client.get(f"{endpoint}/rows?limit=1", headers=maker).json()
+    assert valid["items"][0]["source_row"] == 2
+    download = client.get(f"{endpoint}/errors", headers=maker)
+    assert download.status_code == 200
+    assert list(csv.reader(StringIO(download.content.decode("utf-8-sig"))))[1][:2] == [
+        "3",
+        "IMPORT-1",
+    ]
+    assert client.get(f"{endpoint}/errors", headers=reviewer).status_code == 403
+    assert batch_action(client, maker, batch_id, "submit", 1).status_code == 409
+
+
+def test_import_requires_and_records_duplicate_decision(catalog):
+    client, maker, reviewer = catalog
+    base, _, _ = model(catalog, "serial")
+    candidate_id = create(
+        client,
+        maker,
+        ROOT + "/skus",
+        {
+            **base,
+            "sku_no": "ORIGINAL",
+            "approved_name_cn": "合成导入配置",
+        },
+    )
+    result = upload(client, maker, product_file(existing=True))
+    batch_id = result["batch_id"]
+    endpoint = f"{IMPORT}/batches/{batch_id}"
+    page = client.get(f"{endpoint}/rows?result=suspected", headers=maker).json()
+    assert page["total"] == 1
+    assert page["items"][0]["source_row"] == 2
+    assert page["items"][0]["candidates"][0]["sku_id"] == candidate_id
+    assert batch_action(client, maker, batch_id, "submit", 1).status_code == 200
+    assert batch_action(client, reviewer, batch_id, "approve", 2).status_code == 422
+    approved = batch_action(
+        client,
+        reviewer,
+        batch_id,
+        "approve",
+        2,
+        duplicate_decisions=[{"row": 2, "decision": "REFER", "reason": "请按 T023 核实"}],
+    )
+    assert approved.status_code == 200, approved.text
+    assert batch_action(client, maker, batch_id, "commit", 3).status_code == 200
+    assert [row["id"] for row in client.get(ROOT + "/skus", headers=maker).json()] == [candidate_id]
+    with session_factory()() as db:
+        audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.entity_id == UUID(batch_id),
+                AuditLog.action == "product.import.duplicate_reviewed",
+            )
+        )
+    assert audit is not None and audit.entity_ref == "2:REFER"

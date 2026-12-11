@@ -25746,7 +25746,8 @@
               "enum": [
                 "passed",
                 "errors",
-                "conflicts"
+                "conflicts",
+                "suspected"
               ],
               "type": "string",
               "default": "passed",
@@ -26563,7 +26564,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BatchAction"
+                "$ref": "#/components/schemas/Approve"
               }
             }
           }
@@ -34204,6 +34205,40 @@
         ],
         "title": "AccountView"
       },
+      "Approve": {
+        "properties": {
+          "version_no": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version No"
+          },
+          "preview_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Hash"
+          },
+          "source_file_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source File Sha256"
+          },
+          "duplicate_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateDecision"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Duplicate Decisions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version_no",
+          "preview_hash",
+          "source_file_sha256"
+        ],
+        "title": "Approve"
+      },
       "AssignmentView": {
         "properties": {
           "id": {
@@ -36465,6 +36500,39 @@
           "sku_id"
         ],
         "title": "DuplicateCheck"
+      },
+      "DuplicateDecision": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "maximum": 10001.0,
+            "minimum": 2.0,
+            "title": "Row"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "SKIP",
+              "REFER"
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "decision",
+          "reason"
+        ],
+        "title": "DuplicateDecision"
       },
       "EffectivePermissions": {
         "properties": {
