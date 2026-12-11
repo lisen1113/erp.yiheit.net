@@ -20,6 +20,7 @@ from test_suppliers import write
 from yihe_api.audit.models import AuditLog
 from yihe_api.auth.router import session_factory
 from yihe_api.main import app
+from yihe_api.master_data.customer_spreadsheet import values_from_csv
 from yihe_api.product_categories.governance import capture_historical_category
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.products import service, tracking
@@ -274,6 +275,9 @@ def test_frozen_import_batch(catalog, count):
         assert result.status_code == 200, result.text
     raw = product_file(count)
     started = perf_counter()
+    assert len(values_from_csv(raw, max_rows=count)) == count + 1
+    parse_seconds = perf_counter() - started
+    started = perf_counter()
     result = upload(client, maker, raw)
     preview_seconds = perf_counter() - started
     id = result["batch_id"]
@@ -317,7 +321,8 @@ def test_frozen_import_batch(catalog, count):
         import resource
 
         print(
-            f"T024 rows={count} preview_s={preview_seconds:.3f} commit_s={commit_seconds:.3f} "
+            f"T024 rows={count} parse_s={parse_seconds:.3f} preview_s={preview_seconds:.3f} "
+            f"commit_s={commit_seconds:.3f} "
             f"peak_rss_kib={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} "
             f"persisted_skus={total}"
         )
@@ -361,10 +366,11 @@ def test_existing_spu_and_stale_category(catalog):
     assert client.get(ROOT + "/skus", headers=maker).json() == []
 
 
-def test_last_sku_failure_rolls_back_all_new_products(catalog, monkeypatch):
+@pytest.mark.parametrize("count", [5, 1000, 5000, 10000])
+def test_last_sku_failure_rolls_back_all_new_products(catalog, monkeypatch, count):
     client, maker, reviewer = catalog
     model(catalog, "serial")
-    id = upload(client, maker, product_file(5))["batch_id"]
+    id = upload(client, maker, product_file(count))["batch_id"]
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
     original = service.create_sku
@@ -373,16 +379,27 @@ def test_last_sku_failure_rolls_back_all_new_products(catalog, monkeypatch):
     def fail_last(db, company, actor, payload, **kwargs):
         nonlocal calls
         calls += 1
-        if calls > 5:
+        if calls > count:
             spu = db.get_one(ProductSPU, payload.spu_id)
             assert spu.approved_by and spu.approved_by != spu.created_by
-        if calls == 10:
+        if calls == count * 2:
             payload = payload.model_copy(update={"sku_no": "IMPORT-0"})
         return original(db, company, actor, payload, **kwargs)
 
     monkeypatch.setattr(service, "create_sku", fail_last)
-    result = batch_action(client, maker, id, "commit", 3)
-    assert result.status_code == 409 and calls == 10
+    started = perf_counter()
+    key = str(uuid4())
+    result = batch_action(client, maker, id, "commit", 3, key=key)
+    rollback_seconds = perf_counter() - started
+    assert result.status_code == 409 and calls == count * 2
+    started = perf_counter()
+    replay = batch_action(client, maker, id, "commit", 3, key=key)
+    assert replay.status_code == 409 and replay.headers["Idempotency-Replayed"] == "true"
+    assert calls == count * 2
+    print(
+        f"T024 rollback rows={count} rollback_s={rollback_seconds:.3f} "
+        f"replay_s={perf_counter() - started:.3f} persisted_skus=0"
+    )
     assert len(client.get(ROOT + "/spus", headers=maker).json()) == 1
     assert client.get(ROOT + "/skus", headers=maker).json() == []
     assert client.get(f"{IMPORT}/batches/{id}", headers=maker).json()["status"] == "FAILED"
