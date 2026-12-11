@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import DBAPIError
 from test_authorization import ORIGIN, create_company, create_user, grant
 from test_authorization import auth_env as auth_env
@@ -26,6 +26,7 @@ from yihe_api.product_categories.models import ProductCategory
 from yihe_api.products import service, tracking
 from yihe_api.products.imports import COLUMNS
 from yihe_api.products.models import ProductBrand, ProductSPU, ProductUnit
+from yihe_api.products.schemas import SKUCreate
 
 ROOT = "/api/v1/products"
 CAT = "/api/v1/product-categories"
@@ -267,7 +268,41 @@ def batch_action(client, headers, id, action, version, *, key=None, **extra):
 
 
 @pytest.mark.parametrize("count", [1, 200, 1000, 5000, 10000])
-def test_frozen_import_batch(catalog, count):
+def test_frozen_import_batch(catalog, count, monkeypatch):
+    total_started = perf_counter()
+    normalize_s = duplicate_sql_s = duplicate_queries = 0
+    db_engine = session_factory().kw["bind"]
+    validate = SKUCreate.model_validate
+
+    def timed_validate(*args, **kwargs):
+        nonlocal normalize_s
+        started = perf_counter()
+        try:
+            return validate(*args, **kwargs)
+        finally:
+            normalize_s += perf_counter() - started
+
+    def query_started(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith(("SELECT product_sku.id ", "SELECT product_sku.brand_id,")):
+            context.t024_duplicate_started = perf_counter()
+
+    def query_finished(conn, cursor, statement, parameters, context, executemany):
+        nonlocal duplicate_sql_s, duplicate_queries
+        if (started := getattr(context, "t024_duplicate_started", None)) is not None:
+            duplicate_sql_s += perf_counter() - started
+            duplicate_queries += 1
+
+    def database_resources():
+        with session_factory()() as db:
+            return tuple(
+                db.execute(
+                    text("""
+                SELECT blks_read, blks_hit, temp_bytes FROM pg_stat_database
+                WHERE datname = current_database()
+            """)
+                ).one()
+            )
+
     client, maker, reviewer = catalog
     _, cat, _ = model(catalog, "serial")
     for format in ("csv", "xlsx"):
@@ -277,9 +312,18 @@ def test_frozen_import_batch(catalog, count):
     started = perf_counter()
     assert len(values_from_csv(raw, max_rows=count)) == count + 1
     parse_seconds = perf_counter() - started
-    started = perf_counter()
-    result = upload(client, maker, raw)
-    preview_seconds = perf_counter() - started
+    database_before = database_resources()
+    with monkeypatch.context() as measure:
+        measure.setattr(SKUCreate, "model_validate", staticmethod(timed_validate))
+        event.listen(db_engine, "before_cursor_execute", query_started)
+        event.listen(db_engine, "after_cursor_execute", query_finished)
+        try:
+            started = perf_counter()
+            result = upload(client, maker, raw)
+            preview_seconds = perf_counter() - started
+        finally:
+            event.remove(db_engine, "before_cursor_execute", query_started)
+            event.remove(db_engine, "after_cursor_execute", query_finished)
     id = result["batch_id"]
     assert not result["errors"] and result["new_spus"] == (count + 3) // 4, result
     assert client.get(ROOT + "/skus", headers=maker).json() == []
@@ -294,7 +338,9 @@ def test_frozen_import_batch(catalog, count):
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, maker, id, "approve", 2).status_code == 403
     assert client.get(f"{IMPORT}/batches/{id}/source", headers=reviewer).content == raw
+    started = perf_counter()
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
+    approval_seconds = perf_counter() - started
     key = str(uuid4())
     started = perf_counter()
     result = batch_action(client, maker, id, "commit", 3, key=key)
@@ -320,11 +366,16 @@ def test_frozen_import_batch(catalog, count):
     if count >= 1000:
         import resource
 
+        db_delta = tuple(a - b for a, b in zip(database_resources(), database_before, strict=True))
+
         print(
             f"T024 rows={count} parse_s={parse_seconds:.3f} preview_s={preview_seconds:.3f} "
             f"commit_s={commit_seconds:.3f} "
             f"peak_rss_kib={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} "
-            f"persisted_skus={total}"
+            f"persisted_skus={total} approval_s={approval_seconds:.3f} "
+            f"total_s={perf_counter() - total_started:.3f} normalize_s={normalize_s:.3f} "
+            f"duplicate_sql_s={duplicate_sql_s:.3f} duplicate_queries={duplicate_queries} "
+            f"pg_read_hit_temp_delta={db_delta}"
         )
 
 
