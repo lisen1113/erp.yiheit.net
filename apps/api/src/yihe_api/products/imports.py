@@ -26,6 +26,7 @@ from yihe_api.master_data.customer_spreadsheet import (
     Format,
     ImportFile,
     ImportIssue,
+    SpreadsheetError,
     values_from_csv,
     values_from_xlsx,
 )
@@ -33,6 +34,7 @@ from yihe_api.master_data.router import Idempotency
 from yihe_api.product_categories.imports import Preview, actor_for, decode
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_categories.router import lineage, load, rules
+from yihe_api.product_dedup.service import normalized
 from yihe_api.products import service
 from yihe_api.products.models import (
     ProductBrand,
@@ -48,6 +50,9 @@ from yihe_api.rbac.router import Current
 
 router = APIRouter(prefix="/product-import", tags=["product-import"])
 PATH = "/api/v1/product-import"
+MAX_IMPORT_ROWS = 10_000
+MAX_IMPORT_FILE = 4 * 1024 * 1024
+MAX_CELL_LENGTH = 16_384
 COLUMNS = (
     "category_code",
     "brand_code",
@@ -128,10 +133,19 @@ def process(
 
     try:
         rows = (
-            values_from_csv(data, max_rows=500)
+            values_from_csv(data, max_rows=MAX_IMPORT_ROWS)
             if format == "csv"
-            else values_from_xlsx(data, max_rows=500)
+            else values_from_xlsx(
+                data,
+                max_rows=MAX_IMPORT_ROWS,
+                max_expanded_bytes=24 * 1024 * 1024,
+                max_columns=len(COLUMNS) + 1,
+                reject_external_parts=True,
+            )
         )
+    except SpreadsheetError as exc:
+        report.errors.append(exc.issue)
+        return report, plan
     except (ValueError, KeyError, BadZipFile, InvalidFileException, ParseError):
         report.errors.append(
             ImportIssue(row=1, field="file", code="INVALID_FILE", message="无法读取商品导入文件")
@@ -145,7 +159,37 @@ def process(
         )
         return report, plan
 
+    known_mpns = {
+        (brand_id, normalized(mpn))
+        for brand_id, mpn in db.execute(
+            select(ProductSKU.brand_id, ProductSKU.manufacturer_part_no)
+            .where(
+                ProductSKU.company_id == actor.company_id,
+                ProductSKU.manufacturer_part_no.is_not(None),
+            )
+            .execution_options(yield_per=1000)
+        )
+        if mpn
+    }
     for number, cells, formulas in rows[1:]:
+        oversized = next(
+            (
+                i
+                for i, cell in enumerate(cells)
+                if isinstance(cell, str) and len(cell) > MAX_CELL_LENGTH
+            ),
+            None,
+        )
+        if oversized is not None:
+            report.errors.append(
+                ImportIssue(
+                    row=number,
+                    field=COLUMNS[oversized] if oversized < len(COLUMNS) else "file",
+                    code="CELL_TOO_LONG",
+                    message="单元格内容超出长度限制。",
+                )
+            )
+            continue
         if not any(v not in (None, "") for v in cells) and not formulas:
             continue
         field = "file"
@@ -250,6 +294,14 @@ def process(
                     payload[field] = flag(values.get(field, ""))
                 field = "sku_no"
                 sku_input = SKUCreate.model_validate(payload)
+                mpn_key = (
+                    (brand.id, normalized(sku_input.manufacturer_part_no))
+                    if sku_input.manufacturer_part_no
+                    else None
+                )
+                if mpn_key is not None and mpn_key in known_mpns:
+                    field = "manufacturer_part_no"
+                    raise FinalFailure(ErrorCode.PRODUCT_CODE_CONFLICT)
                 field = "attributes"
                 encoded_attributes = json.dumps(sku_input.attributes, allow_nan=False).encode()
                 if len(encoded_attributes) > 16384:
@@ -297,6 +349,8 @@ def process(
                     "brand": [str(brand.id), brand.version_no],
                     "unit": [str(actual_unit.id), actual_unit.version_no],
                 }
+            if mpn_key is not None:
+                known_mpns.add(mpn_key)
             if new:
                 plan["spus"][str(spu.id)] = spu_data.model_dump(mode="json")
                 report.new_spus += 1
@@ -342,6 +396,7 @@ def process(
 
 
 class ProductImportUpload(ImportFile):
+    content_b64: str = Field(min_length=1, max_length=4 * ((MAX_IMPORT_FILE + 2) // 3))
     source_filename: str = Field(min_length=1, max_length=180)
 
 
@@ -411,7 +466,7 @@ def preview(
     require(principal, "import")
     require(principal, "create")
     actor = actor_for(request)
-    data = decode(payload)
+    data = decode(payload, max_file=MAX_IMPORT_FILE)
     result, plan = inspect_upload(db, actor, payload.format, data)
     if result.errors:
         return result

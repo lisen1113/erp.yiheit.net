@@ -97,12 +97,12 @@ def issue(row: int, field: str, message: str, code: str = "INVALID_ROW") -> Impo
     return ImportIssue(row=row, field=field, code=code, message=message)
 
 
-def decode(payload: ImportFile) -> bytes:
+def decode(payload: ImportFile, *, max_file: int = MAX_FILE) -> bytes:
     try:
         data = base64.b64decode(payload.content_b64, validate=True)
     except (binascii.Error, ValueError):
         raise ApiError(ErrorCode.VALIDATION_ERROR) from None
-    if not data or len(data) > MAX_FILE:
+    if not data or len(data) > max_file:
         raise ApiError(ErrorCode.VALIDATION_ERROR)
     return data
 

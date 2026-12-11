@@ -37997,7 +37997,7 @@
           },
           "content_b64": {
             "type": "string",
-            "maxLength": 349528,
+            "maxLength": 5592408,
             "minLength": 1,
             "title": "Content B64"
           },

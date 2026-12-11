@@ -3,10 +3,11 @@
 import csv
 from io import BytesIO, StringIO
 from typing import Literal, NamedTuple
-from xml.etree.ElementTree import ParseError
+from xml.etree.ElementTree import ParseError, iterparse
 from zipfile import BadZipFile, ZipFile
 
 from openpyxl import Workbook, load_workbook  # type: ignore[import-untyped]
+from openpyxl.utils.cell import column_index_from_string  # type: ignore[import-untyped]
 from openpyxl.utils.exceptions import InvalidFileException  # type: ignore[import-untyped]
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -90,16 +91,45 @@ def values_from_csv(
 
 
 def values_from_xlsx(
-    data: bytes, *, max_rows: int = MAX_ROWS
+    data: bytes,
+    *,
+    max_rows: int = MAX_ROWS,
+    max_expanded_bytes: int = 8 * 1024 * 1024,
+    max_columns: int | None = None,
+    reject_external_parts: bool = False,
 ) -> list[tuple[int, tuple[object, ...], set[int]]]:
     with ZipFile(BytesIO(data)) as archive:
         entries = archive.infolist()
         if (
             len(entries) > 128
-            or sum(entry.file_size for entry in entries) > 8 * 1024 * 1024
+            or sum(entry.file_size for entry in entries) > max_expanded_bytes
             or len({entry.filename for entry in entries}) != len(entries)
         ):
             raise SpreadsheetError(1, "file", "Excel 文件结构或大小超出限制。")
+        if reject_external_parts and any(
+            "externallinks/" in entry.filename.casefold()
+            or "vbaproject" in entry.filename.casefold()
+            for entry in entries
+        ):
+            raise SpreadsheetError(1, "file", "Excel 不允许外部链接或宏。")
+        if max_columns is not None:
+            for entry in entries:
+                if not entry.filename.startswith("xl/worksheets/") or not entry.filename.endswith(
+                    ".xml"
+                ):
+                    continue
+                with archive.open(entry) as sheet_xml:
+                    for _, element in iterparse(sheet_xml, events=("end",)):
+                        if (
+                            element.tag
+                            == "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c"
+                        ):
+                            coordinate = element.get("r", "")
+                            column = coordinate.rstrip("0123456789")
+                            if column and column_index_from_string(column) > max_columns:
+                                row = int(coordinate[len(column) :])
+                                raise SpreadsheetError(row, "file", "Excel 列超出模板范围。")
+                        element.clear()
     workbook = load_workbook(BytesIO(data), read_only=True, keep_links=False)
     try:
         if len(workbook.worksheets) != 1:
@@ -108,7 +138,7 @@ def values_from_xlsx(
         # Ignore dimensions supplied by the file and bound the actual row and column scan.
         sheet.reset_dimensions()
         rows = []
-        for number, cells in enumerate(sheet.iter_rows(), start=1):
+        for number, cells in enumerate(sheet.iter_rows(max_col=max_columns), start=1):
             if number > max_rows + 1:
                 raise SpreadsheetError(number, "file", f"每批最多导入 {max_rows} 行。")
             values = [cell.value for cell in cells]
