@@ -447,6 +447,7 @@ def test_reject_reason_and_audit(catalog):
         entry.action: entry for entry in entries if entry.action.startswith("product.import.")
     }
     assert set(product_events) == {
+        "product.import.uploaded",
         "product.import.previewed",
         "product.import.submitted",
         "product.import.rejected",
