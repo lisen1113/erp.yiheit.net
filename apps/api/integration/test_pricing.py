@@ -139,6 +139,14 @@ def test_scoped_low_price_capture_persists_immutable_audited_decision(catalog, m
             )
         )
         db.flush()
+        monkeypatch.setattr(
+            pricing_service,
+            "DOCUMENT_APPROVAL_IDENTITY",
+            lambda *_: DocumentApprovalIdentity(uuid4(), None),
+        )
+        with pytest.raises(PermissionError, match="DOCUMENT_APPROVAL_IDENTITY_REQUIRED"):
+            capture_price_snapshot(db, actor, capture, approval_reason="Independent approval")
+        monkeypatch.setattr(pricing_service, "DOCUMENT_APPROVAL_IDENTITY", governed_identity)
         snapshot = capture_price_snapshot(
             db,
             actor,

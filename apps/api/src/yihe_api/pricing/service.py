@@ -119,6 +119,8 @@ def capture_price_snapshot(
                 )
             )
             is None
+            or identity.applicant_id is None
+            or identity.shipment_owner_id is None
         ):
             raise PermissionError("DOCUMENT_APPROVAL_IDENTITY_REQUIRED")
         scopes = db.scalar(
