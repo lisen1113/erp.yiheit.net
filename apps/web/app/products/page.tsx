@@ -7,6 +7,7 @@ import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
 import { createAuthSession } from "../../lib/auth-session";
 import { permissionState } from "../../lib/authorization";
 import { Descriptions } from "./descriptions";
+import { Pricing } from "./pricing";
 import { SkuDedup } from "./sku-dedup";
 import { ImportRows, type DuplicateDecision } from "./import-rows";
 
@@ -29,6 +30,7 @@ export default function Products() {
   const [auth] = useState(createAuthSession);
   const [showDescriptions, setShowDescriptions] = useState(false);
   const [showDedup, setShowDedup] = useState(false);
+  const [showPricing, setShowPricing] = useState(false);
   const [grants, setGrants] = useState<Grants>();
   const [challenge, setChallenge] = useState<components["schemas"]["Challenge"]>();
   const [setupUri, setSetupUri] = useState<string>();
@@ -239,7 +241,11 @@ export default function Products() {
       {can("dedup.view") && <Button onClick={() => { setShowDedup(value => !value); setShowDescriptions(false); }}>
         {showDedup ? "返回商品档案" : "SKU去重治理"}
       </Button>}
-      {showDedup ? <SkuDedup skus={options("skus", "sku_no")} headers={headers} can={can} refreshSkus={() => load("skus")} /> :
+      {can("view") && <Button onClick={() => setShowPricing(value => !value)}>
+        {showPricing ? "返回商品档案" : "价格管理"}
+      </Button>}
+      {showPricing ? <Pricing skus={options("skus", "sku_no")} headers={headers} can={can} onError={fail} /> :
+       showDedup ? <SkuDedup skus={options("skus", "sku_no")} headers={headers} can={can} refreshSkus={() => load("skus")} /> :
         showDescriptions ? <Descriptions categories={leaves} skus={options("skus", "sku_no")}
         headers={headers} editable={can("edit")} publishable={can("catalog.approve")} /> : <>
       <Tabs activeKey={tab} items={sections.filter(item => item.key === "import" ? (can("import") || can("import.approve")) :

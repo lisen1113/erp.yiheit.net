@@ -257,7 +257,8 @@ def upgrade() -> None:
         BEGIN
             IF TG_OP = 'UPDATE'
                 AND (to_jsonb(OLD) - ARRAY['expiry_date', 'updated_by', 'updated_at', 'version_no'])
-                    = (to_jsonb(NEW) - ARRAY['expiry_date', 'updated_by', 'updated_at', 'version_no'])
+                    = (to_jsonb(NEW)
+                       - ARRAY['expiry_date', 'updated_by', 'updated_at', 'version_no'])
                 AND NEW.expiry_date IS NOT NULL
                 AND NEW.expiry_date >= (now() AT TIME ZONE 'Asia/Shanghai')::date - 1
                 AND (OLD.expiry_date IS NULL OR NEW.expiry_date < OLD.expiry_date)
