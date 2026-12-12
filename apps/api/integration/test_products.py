@@ -717,3 +717,52 @@ def test_import_requires_and_records_duplicate_decision(catalog):
             )
         )
     assert audit is not None and audit.entity_ref == "2:REFER"
+
+
+def test_excel_import_matches_csv_and_commits(catalog):
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
+    client, maker, reviewer = catalog
+    model(catalog, "serial")
+    raw = product_file(24)
+    rows = list(csv.reader(StringIO(raw.decode("utf-8"))))
+
+    def upload_excel(values):
+        book = Workbook(write_only=True)
+        sheet = book.create_sheet("Products")
+        for row in values:
+            sheet.append(row)
+        output = BytesIO()
+        book.save(output)
+        response = client.post(
+            IMPORT + "/preview",
+            headers=maker,
+            json={
+                "source_filename": "synthetic.xlsx",
+                "format": "xlsx",
+                "content_b64": base64.b64encode(output.getvalue()).decode(),
+            },
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    valid_csv = upload(client, maker, raw)
+    valid_excel = upload_excel(rows)
+    assert not valid_csv["errors"] and not valid_excel["errors"]
+    assert valid_excel["normalized_payload_hash"] == valid_csv["normalized_payload_hash"]
+    invalid_rows = [row.copy() for row in rows]
+    invalid_rows[3][rows[0].index("sku_no")] = "=1+1"
+    invalid = upload_excel(invalid_rows)
+    assert invalid["errors"][0]["row"] == 4
+    errors = client.get(f"{IMPORT}/batches/{invalid['batch_id']}/errors", headers=maker)
+    assert errors.status_code == 200
+    assert next(iter(list(csv.reader(StringIO(errors.content.decode("utf-8-sig"))))[1])) == "4"
+    batch = valid_excel["batch_id"]
+    assert not client.get(ROOT + "/skus", headers=maker).json()
+    assert batch_action(client, maker, batch, "submit", 1).status_code == 200
+    assert batch_action(client, reviewer, batch, "approve", 2).status_code == 200
+    assert batch_action(client, maker, batch, "commit", 3).status_code == 200
+    persisted = client.get(ROOT + "/skus", headers=maker).json()
+    assert {row["sku_no"] for row in persisted} == {f"IMPORT-{i}" for i in range(24)}
