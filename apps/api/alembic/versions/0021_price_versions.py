@@ -253,7 +253,7 @@ def upgrade() -> None:
     )
     op.execute("""
         CREATE FUNCTION protect_published_price_version()
-        RETURNS trigger LANGUAGE plpgsql AS $
+        RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
             IF TG_OP = 'UPDATE'
                 AND (to_jsonb(OLD) - ARRAY['expiry_date', 'updated_by', 'updated_at', 'version_no'])
@@ -267,10 +267,14 @@ def upgrade() -> None:
                 RETURN NEW;
             END IF;
             RAISE EXCEPTION 'Published price version is immutable' USING ERRCODE = '23514';
-        END $;
+        END $$;
+    """)
+    op.execute("""
         CREATE TRIGGER protect_published_price BEFORE UPDATE OR DELETE ON price_version
         FOR EACH ROW WHEN (OLD.approval_status = 'PUBLISHED')
         EXECUTE FUNCTION protect_published_price_version();
+    """)
+    op.execute("""
         CREATE FUNCTION reject_price_snapshot_mutation()
         RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
