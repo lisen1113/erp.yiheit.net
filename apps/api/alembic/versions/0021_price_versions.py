@@ -2,6 +2,7 @@
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision = "0021_price_versions"
 down_revision = "0020_product_sku_merge"
@@ -11,6 +12,10 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
+    op.add_column(
+        "customer_profile",
+        sa.Column("is_channel_customer", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
     op.create_table(
         "price_list",
         sa.Column("code", sa.String(length=32), nullable=False),
@@ -161,15 +166,122 @@ def upgrade() -> None:
         ) WHERE (approval_status = 'PUBLISHED')
     """)
 
+    op.create_table(
+        "price_snapshot",
+        sa.Column("sku_id", sa.Uuid(), nullable=False),
+        sa.Column("captured_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("decision", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+        sa.Column("id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False),
+        sa.Column("company_id", sa.Uuid(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["company_id", "sku_id"],
+            ["product_sku.company_id", "product_sku.id"],
+            name=op.f("fk_price_snapshot_company_id_product_sku"),
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["company_id"],
+            ["company.id"],
+            name=op.f("fk_price_snapshot_company_id_company"),
+            ondelete="RESTRICT",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_price_snapshot")),
+    )
+    op.create_table(
+        "product_owner_assignment",
+        sa.Column("sku_id", sa.Uuid(), nullable=False),
+        sa.Column("product_owner_user_id", sa.Uuid(), nullable=False),
+        sa.Column("effective_from", sa.Date(), nullable=False),
+        sa.Column("effective_to", sa.Date(), nullable=True),
+        sa.Column("is_active", sa.Boolean(), server_default="true", nullable=False),
+        sa.Column("id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False),
+        sa.Column("company_id", sa.Uuid(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=False),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("updated_by", sa.Uuid(), nullable=False),
+        sa.Column("version_no", sa.Integer(), server_default=sa.text("1"), nullable=False),
+        sa.CheckConstraint(
+            "effective_to IS NULL OR effective_to >= effective_from",
+            name=op.f("ck_product_owner_assignment_dates"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["company_id", "sku_id"],
+            ["product_sku.company_id", "product_sku.id"],
+            name=op.f("fk_product_owner_assignment_company_id_product_sku"),
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["company_id"],
+            ["company.id"],
+            name=op.f("fk_product_owner_assignment_company_id_company"),
+            ondelete="RESTRICT",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_product_owner_assignment")),
+    )
+    op.create_index(
+        op.f("ix_price_snapshot_company_id"), "price_snapshot", ["company_id"], unique=False
+    )
+    op.create_index(op.f("ix_price_snapshot_sku_id"), "price_snapshot", ["sku_id"], unique=False)
+    op.create_index(
+        op.f("ix_product_owner_assignment_company_id"),
+        "product_owner_assignment",
+        ["company_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_product_owner_assignment_created_at"),
+        "product_owner_assignment",
+        ["created_at"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_product_owner_assignment_sku_id"),
+        "product_owner_assignment",
+        ["sku_id"],
+        unique=False,
+    )
+    op.execute("""
+        CREATE FUNCTION reject_price_snapshot_mutation()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'Price snapshots are immutable' USING ERRCODE = '23514';
+        END $$;
+    """)
+    op.execute("""
+        CREATE TRIGGER protect_price_snapshot BEFORE UPDATE OR DELETE ON price_snapshot
+        FOR EACH ROW EXECUTE FUNCTION reject_price_snapshot_mutation()
+    """)
+
 
 def downgrade() -> None:
-    op.execute("LOCK TABLE price_version, price_list IN ACCESS EXCLUSIVE MODE")
+    op.execute(
+        "LOCK TABLE price_version, price_list, price_snapshot, product_owner_assignment "
+        "IN ACCESS EXCLUSIVE MODE"
+    )
     op.execute("""
         DO $$ BEGIN
-            IF EXISTS (SELECT FROM price_version) OR EXISTS (SELECT FROM price_list) THEN
+            IF EXISTS (SELECT FROM price_version) OR EXISTS (SELECT FROM price_list)
+              OR EXISTS (SELECT FROM price_snapshot)
+              OR EXISTS (SELECT FROM product_owner_assignment) THEN
                 RAISE EXCEPTION 'Price history exists. Downgrade would delete data.';
             END IF;
         END $$;
     """)
+    op.drop_table("price_snapshot")
+    op.execute("DROP FUNCTION reject_price_snapshot_mutation()")
+    op.drop_table("product_owner_assignment")
     op.drop_table("price_version")
+    op.execute("DROP FUNCTION protect_published_price_version()")
     op.drop_table("price_list")
+    op.drop_column("customer_profile", "is_channel_customer")

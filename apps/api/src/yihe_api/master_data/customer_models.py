@@ -25,6 +25,7 @@ class CustomerProfile(IdentityMixin, CompanyScopeMixin, AuditMixin, SoftDeleteMi
         ),
     )
 
+    is_channel_customer: Mapped[bool] = mapped_column(Boolean, server_default=false())
     business_partner_id: Mapped[UUID]
     customer_no: Mapped[str] = mapped_column(String(32))
     customer_type: Mapped[str] = mapped_column(String(32), server_default="enterprise")

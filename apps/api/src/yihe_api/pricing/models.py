@@ -5,6 +5,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from yihe_api.db.models import AMOUNT, TAX_RATE, AuditMixin, Base, CompanyScopeMixin, IdentityMixin
@@ -74,3 +75,26 @@ class PriceVersion(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
     price_source: Mapped[str] = mapped_column(String(32))
     historical: Mapped[bool] = mapped_column(Boolean, server_default="false")
     historical_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class ProductOwnerAssignment(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
+    __tablename__ = "product_owner_assignment"
+    __table_args__ = (
+        reference("sku_id", "product_sku"),
+        CheckConstraint("effective_to IS NULL OR effective_to >= effective_from", name="dates"),
+    )
+
+    sku_id: Mapped[UUID] = mapped_column(index=True)
+    product_owner_user_id: Mapped[UUID]
+    effective_from: Mapped[date]
+    effective_to: Mapped[date | None]
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+
+class PriceSnapshot(IdentityMixin, CompanyScopeMixin, Base):
+    __tablename__ = "price_snapshot"
+    __table_args__ = (reference("sku_id", "product_sku"),)
+
+    sku_id: Mapped[UUID] = mapped_column(index=True)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decision: Mapped[dict[str, object]] = mapped_column(JSONB)

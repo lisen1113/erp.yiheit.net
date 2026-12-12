@@ -75,7 +75,9 @@ DESCRIPTION_TABLES = sorted(
 
 
 MERGE_TABLES = sorted([*DESCRIPTION_TABLES, "product_alias", "product_merge_record"])
-PRICE_TABLES = sorted([*MERGE_TABLES, "price_list", "price_version"])
+PRICE_TABLES = sorted(
+    [*MERGE_TABLES, "price_list", "price_version", "price_snapshot", "product_owner_assignment"]
+)
 
 
 @pytest.fixture(scope="module")
