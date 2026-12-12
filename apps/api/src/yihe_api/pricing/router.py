@@ -31,12 +31,12 @@ router = APIRouter(prefix="/pricing", tags=["pricing"])
 PATH = "/api/v1/pricing"
 
 
-class ListInput(BaseModel):
+class PricingListInput(BaseModel):
     code: str = Field(min_length=1, max_length=32, pattern=r"^[A-Z0-9_-]+$")
     name: str = Field(min_length=1, max_length=200)
 
 
-class VersionInput(BaseModel):
+class PricingVersionInput(BaseModel):
     price_list_id: UUID
     sku_id: UUID
     price_type: PriceType
@@ -49,7 +49,7 @@ class VersionInput(BaseModel):
     historical_reason: str | None = Field(default=None, max_length=500)
 
 
-class PublishInput(BaseModel):
+class PricingPublishInput(BaseModel):
     version_no: int = Field(ge=1)
     replace_version_id: UUID | None = None
 
@@ -78,7 +78,7 @@ def flush_price(db: Session) -> None:
 
 @router.post("/lists", status_code=201, operation_id="createSkuPriceList")
 def create_list(
-    payload: ListInput, request: Request, db: DB, principal: Current, key: Idempotency
+    payload: PricingListInput, request: Request, db: DB, principal: Current, key: Idempotency
 ) -> Response:
     principal.require("product.edit", company=True)
 
@@ -99,7 +99,7 @@ def create_list(
 
 @router.post("/versions", status_code=201, operation_id="createSkuPriceVersion")
 def create_version(
-    payload: VersionInput, request: Request, db: DB, principal: Current, key: Idempotency
+    payload: PricingVersionInput, request: Request, db: DB, principal: Current, key: Idempotency
 ) -> Response:
     principal.require("product.edit", company=True)
 
@@ -161,7 +161,12 @@ def create_version(
 
 @router.post("/versions/{id}/publish", operation_id="publishSkuPriceVersion")
 def publish_version(
-    id: UUID, payload: PublishInput, request: Request, db: DB, principal: Current, key: Idempotency
+    id: UUID,
+    payload: PricingPublishInput,
+    request: Request,
+    db: DB,
+    principal: Current,
+    key: Idempotency,
 ) -> Response:
     principal.require("product.catalog.approve", company=True)
 
@@ -234,7 +239,7 @@ def publish_version(
     )
 
 
-class ChannelAssignment(BaseModel):
+class PricingChannelAssignment(BaseModel):
     is_channel_customer: bool
     version_no: int = Field(ge=1)
 
@@ -242,7 +247,7 @@ class ChannelAssignment(BaseModel):
 @router.patch("/customers/{id}/channel", operation_id="setPricingCustomerChannel")
 def set_channel(
     id: UUID,
-    payload: ChannelAssignment,
+    payload: PricingChannelAssignment,
     request: Request,
     db: DB,
     principal: Current,
@@ -283,7 +288,7 @@ def set_channel(
     )
 
 
-class PriceView(VersionInput):
+class PriceView(PricingVersionInput):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     price_version: int
@@ -354,7 +359,7 @@ def history(
     return [PriceView.model_validate(row) for row in rows]
 
 
-class OwnerInput(BaseModel):
+class PricingOwnerInput(BaseModel):
     sku_id: UUID
     product_owner_user_id: UUID
     effective_from: date
@@ -363,7 +368,7 @@ class OwnerInput(BaseModel):
 
 @router.post("/owner-assignments", status_code=201, operation_id="createPricingOwnerAssignment")
 def create_owner_assignment(
-    payload: OwnerInput,
+    payload: PricingOwnerInput,
     request: Request,
     db: DB,
     principal: Current,
@@ -413,13 +418,15 @@ def create_owner_assignment(
     )
 
 
-class ListView(ListInput):
+class PricingListView(PricingListInput):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
 
 
 @router.get("/lists", operation_id="listSkuPriceLists")
-def list_books(db: DB, principal: Current, offset: int = Query(default=0, ge=0)) -> list[ListView]:
+def list_books(
+    db: DB, principal: Current, offset: int = Query(default=0, ge=0)
+) -> list[PricingListView]:
     principal.require("product.view", company=True)
     rows = db.scalars(
         select(PriceList)
@@ -428,4 +435,4 @@ def list_books(db: DB, principal: Current, offset: int = Query(default=0, ge=0))
         .offset(offset)
         .limit(50)
     )
-    return [ListView.model_validate(row) for row in rows]
+    return [PricingListView.model_validate(row) for row in rows]

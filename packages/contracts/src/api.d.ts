@@ -2934,13 +2934,6 @@ export interface components {
             /** Version No */
             version_no: number;
         };
-        /** ChannelAssignment */
-        ChannelAssignment: {
-            /** Is Channel Customer */
-            is_channel_customer: boolean;
-            /** Version No */
-            version_no: number;
-        };
         /** CommitFile */
         CommitFile: {
             /**
@@ -3560,25 +3553,6 @@ export interface components {
              */
             reason: "administrative" | "site_closed" | "duplicate";
         };
-        /** ListInput */
-        ListInput: {
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-        };
-        /** ListView */
-        ListView: {
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-        };
         /** Login */
         Login: {
             /** Username */
@@ -3674,26 +3648,6 @@ export interface components {
             as_of_date: string;
             /** Reason */
             reason: string;
-        };
-        /** OwnerInput */
-        OwnerInput: {
-            /**
-             * Sku Id
-             * Format: uuid
-             */
-            sku_id: string;
-            /**
-             * Product Owner User Id
-             * Format: uuid
-             */
-            product_owner_user_id: string;
-            /**
-             * Effective From
-             * Format: date
-             */
-            effective_from: string;
-            /** Effective To */
-            effective_to?: string | null;
         };
         /** Page */
         Page: {
@@ -4019,6 +3973,96 @@ export interface components {
             /** Approved At */
             approved_at: string | null;
         };
+        /** PricingChannelAssignment */
+        PricingChannelAssignment: {
+            /** Is Channel Customer */
+            is_channel_customer: boolean;
+            /** Version No */
+            version_no: number;
+        };
+        /** PricingListInput */
+        PricingListInput: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** PricingListView */
+        PricingListView: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** PricingOwnerInput */
+        PricingOwnerInput: {
+            /**
+             * Sku Id
+             * Format: uuid
+             */
+            sku_id: string;
+            /**
+             * Product Owner User Id
+             * Format: uuid
+             */
+            product_owner_user_id: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to?: string | null;
+        };
+        /** PricingPublishInput */
+        PricingPublishInput: {
+            /** Version No */
+            version_no: number;
+            /** Replace Version Id */
+            replace_version_id?: string | null;
+        };
+        /** PricingVersionInput */
+        PricingVersionInput: {
+            /**
+             * Price List Id
+             * Format: uuid
+             */
+            price_list_id: string;
+            /**
+             * Sku Id
+             * Format: uuid
+             */
+            sku_id: string;
+            price_type: components["schemas"]["PriceType"];
+            /** Unit Price Excl Tax */
+            unit_price_excl_tax: number | string | null;
+            /** Tax Rate */
+            tax_rate?: number | string | null;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Expiry Date */
+            expiry_date?: string | null;
+            /**
+             * Price Source
+             * @enum {string}
+             */
+            price_source: "MANUFACTURER_PUBLIC" | "INTERNAL_CHANNEL" | "INTERNAL_FLOOR" | "MANUAL";
+            /**
+             * Historical
+             * @default false
+             */
+            historical: boolean;
+            /** Historical Reason */
+            historical_reason?: string | null;
+        };
         /** ProductImportUpload */
         ProductImportUpload: {
             /**
@@ -4157,13 +4201,6 @@ export interface components {
             /** Default Bank Account Id */
             default_bank_account_id: string | null;
             default_receipt: components["schemas"]["DefaultReceipt"] | null;
-        };
-        /** PublishInput */
-        PublishInput: {
-            /** Version No */
-            version_no: number;
-            /** Replace Version Id */
-            replace_version_id?: string | null;
         };
         /**
          * Purpose
@@ -4980,6 +5017,11 @@ export interface components {
             /** Version No */
             version_no: number;
         };
+        /** VersionInput */
+        VersionInput: {
+            /** Version No */
+            version_no: number;
+        };
         /** View */
         View: {
             /**
@@ -5175,48 +5217,6 @@ export interface components {
         yihe_api__company_profile__router__Version: {
             /** Version No */
             version_no: number;
-        };
-        /** VersionInput */
-        yihe_api__files__schemas__VersionInput: {
-            /** Version No */
-            version_no: number;
-        };
-        /** VersionInput */
-        yihe_api__pricing__router__VersionInput: {
-            /**
-             * Price List Id
-             * Format: uuid
-             */
-            price_list_id: string;
-            /**
-             * Sku Id
-             * Format: uuid
-             */
-            sku_id: string;
-            price_type: components["schemas"]["PriceType"];
-            /** Unit Price Excl Tax */
-            unit_price_excl_tax: number | string | null;
-            /** Tax Rate */
-            tax_rate?: number | string | null;
-            /**
-             * Effective Date
-             * Format: date
-             */
-            effective_date: string;
-            /** Expiry Date */
-            expiry_date?: string | null;
-            /**
-             * Price Source
-             * @enum {string}
-             */
-            price_source: "MANUFACTURER_PUBLIC" | "INTERNAL_CHANNEL" | "INTERNAL_FLOOR" | "MANUAL";
-            /**
-             * Historical
-             * @default false
-             */
-            historical: boolean;
-            /** Historical Reason */
-            historical_reason?: string | null;
         };
         /** Preview */
         yihe_api__product_categories__imports__Preview: {
@@ -8857,7 +8857,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["yihe_api__files__schemas__VersionInput"];
+                "application/json": components["schemas"]["VersionInput"];
             };
         };
         responses: {
@@ -8984,7 +8984,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["yihe_api__files__schemas__VersionInput"];
+                "application/json": components["schemas"]["VersionInput"];
             };
         };
         responses: {
@@ -9600,7 +9600,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["yihe_api__files__schemas__VersionInput"];
+                "application/json": components["schemas"]["VersionInput"];
             };
         };
         responses: {
@@ -9727,7 +9727,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["yihe_api__files__schemas__VersionInput"];
+                "application/json": components["schemas"]["VersionInput"];
             };
         };
         responses: {
@@ -18246,7 +18246,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListView"][];
+                    "application/json": components["schemas"]["PricingListView"][];
                 };
             };
             /** @description 请求格式有误。 */
@@ -18361,7 +18361,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ListInput"];
+                "application/json": components["schemas"]["PricingListInput"];
             };
         };
         responses: {
@@ -18486,7 +18486,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["yihe_api__pricing__router__VersionInput"];
+                "application/json": components["schemas"]["PricingVersionInput"];
             };
         };
         responses: {
@@ -18613,7 +18613,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PublishInput"];
+                "application/json": components["schemas"]["PricingPublishInput"];
             };
         };
         responses: {
@@ -18740,7 +18740,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChannelAssignment"];
+                "application/json": components["schemas"]["PricingChannelAssignment"];
             };
         };
         responses: {
@@ -19111,7 +19111,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OwnerInput"];
+                "application/json": components["schemas"]["PricingOwnerInput"];
             };
         };
         responses: {

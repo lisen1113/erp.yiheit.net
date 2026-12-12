@@ -5,7 +5,7 @@ import type { components } from "@yihe/contracts";
 
 type Choice = { value: string; label: string };
 type Price = components["schemas"]["PriceView"];
-type Book = components["schemas"]["ListView"];
+type Book = components["schemas"]["PricingListView"];
 type Props = {
   skus: Choice[];
   headers: () => Record<string, string>;
