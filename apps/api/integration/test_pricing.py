@@ -15,9 +15,10 @@ from yihe_api.audit.models import AuditLog
 from yihe_api.audit.service import Actor
 from yihe_api.auth.models import User
 from yihe_api.auth.router import session_factory
+from yihe_api.pricing import service as pricing_service
 from yihe_api.pricing.models import ProductOwnerAssignment
 from yihe_api.pricing.policy import business_date
-from yihe_api.pricing.service import PriceCapture, capture_price_snapshot
+from yihe_api.pricing.service import DocumentApprovalIdentity, PriceCapture, capture_price_snapshot
 from yihe_api.products.models import ProductSKU
 
 
@@ -80,7 +81,7 @@ def test_publishing_rejects_overlaps_and_preserves_history(catalog):  # noqa: F8
     assert current["min_floor_price_excl_tax"] is None and current["floor_version"]["id"] == floor
 
 
-def test_scoped_low_price_capture_persists_immutable_audited_decision(catalog):  # noqa: F811
+def test_scoped_low_price_capture_persists_immutable_audited_decision(catalog, monkeypatch):  # noqa: F811
     client, maker, reviewer = catalog
     base, _, _ = model(catalog, "quantity")
     sku = create(client, maker, ROOT + "/skus", base)
@@ -109,12 +110,23 @@ def test_scoped_low_price_capture_persists_immutable_audited_decision(catalog): 
         capture = PriceCapture(
             sku_id=row.id,
             document_line_version_id=uuid4(),
-            applicant_id=owner.id,
-            shipment_owner_id=owner.id,
             channel_customer=False,
             actual_price=Decimal("80.00"),
         )
-        with pytest.raises(PermissionError):
+        with pytest.raises(PermissionError, match="DOCUMENT_APPROVAL_IDENTITY_REQUIRED"):
+            capture_price_snapshot(db, actor, capture, approval_reason="项目特价")
+
+        def governed_identity(tx, company, line_version, sku):
+            if (company, line_version, sku) != (
+                actor.company_id,
+                capture.document_line_version_id,
+                capture.sku_id,
+            ):
+                return None
+            return DocumentApprovalIdentity(owner.id, owner.id)
+
+        monkeypatch.setattr(pricing_service, "DOCUMENT_APPROVAL_IDENTITY", governed_identity)
+        with pytest.raises(PermissionError, match="PRODUCT_OWNER_SCOPE_REQUIRED"):
             capture_price_snapshot(db, actor, capture, approval_reason="项目特价")
         db.add(
             ProductOwnerAssignment(

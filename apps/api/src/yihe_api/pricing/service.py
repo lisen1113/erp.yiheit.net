@@ -1,5 +1,6 @@
 """Resolve a SKU price without using cost or customer naming conventions."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -66,11 +67,21 @@ class PriceCapture:
 
     sku_id: UUID
     document_line_version_id: UUID
-    applicant_id: UUID
-    shipment_owner_id: UUID | None
     channel_customer: bool
     actual_price: Decimal
     tax_rate: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class DocumentApprovalIdentity:
+    applicant_id: UUID
+    shipment_owner_id: UUID | None
+
+
+# Registered only by the document module once it can read governed ownership facts.
+DOCUMENT_APPROVAL_IDENTITY: (
+    Callable[[Session, UUID, UUID, UUID], DocumentApprovalIdentity | None] | None
+) = None
 
 
 def capture_price_snapshot(
@@ -95,9 +106,21 @@ def capture_price_snapshot(
     assessment = assess_price(context.actual_price, floor_amount, negative_margin=negative_margin)
     approval = None
     approval_id = None
+    identity = None
     if assessment.below_floor:
         if approval_reason is None:
             raise PermissionError("LOW_PRICE_APPROVAL_REQUIRED")
+        resolver = DOCUMENT_APPROVAL_IDENTITY
+        if (
+            resolver is None
+            or (
+                identity := resolver(
+                    db, actor.company_id, context.document_line_version_id, context.sku_id
+                )
+            )
+            is None
+        ):
+            raise PermissionError("DOCUMENT_APPROVAL_IDENTITY_REQUIRED")
         scopes = db.scalar(
             select(ProductOwnerAssignment.id)
             .where(
@@ -114,9 +137,9 @@ def capture_price_snapshot(
             .limit(1)
         )
         approval = authorize_low_price(
-            applicant=context.applicant_id,
+            applicant=identity.applicant_id,
             approver=actor.user_id,
-            shipment_owner=context.shipment_owner_id,
+            shipment_owner=identity.shipment_owner_id,
             has_effective_product_scope=scopes is not None,
             reason=approval_reason,
         )
@@ -149,7 +172,7 @@ def capture_price_snapshot(
             "approval_reason": approval.reason if approval else None,
             "approved_by": str(actor.user_id) if approval else None,
             "approved_at": now.isoformat() if approval else None,
-            "applicant_id": str(context.applicant_id),
+            "applicant_id": str(identity.applicant_id) if identity else None,
             "floor_difference": str(assessment.floor_difference)
             if assessment.below_floor
             else None,
@@ -158,7 +181,7 @@ def capture_price_snapshot(
     )
     db.add(snapshot)
     db.flush()
-    if approval:
+    if approval and identity:
         audit_change(
             db,
             actor=actor,
@@ -168,6 +191,6 @@ def capture_price_snapshot(
             entity_type="price_snapshot",
             entity_id=snapshot.id,
             reason=approval.audit_reason,
-            metadata={"related_id": context.sku_id, "maker_id": context.applicant_id},
+            metadata={"related_id": context.sku_id, "maker_id": identity.applicant_id},
         )
     return snapshot
