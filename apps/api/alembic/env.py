@@ -15,6 +15,7 @@ from yihe_api.idempotency import models as idempotency_models
 from yihe_api.master_data.customer_models import CustomerProfile
 from yihe_api.master_data.models import BusinessPartner
 from yihe_api.master_data.supplier_models import SupplierProfile
+from yihe_api.pricing.models import PriceList, PriceVersion
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_dedup.models import ProductAlias, ProductMergeRecord
 from yihe_api.product_descriptions.models import DescriptionSnapshot, DescriptionTemplate
@@ -34,6 +35,7 @@ assert CompanyProfileChange.metadata is Base.metadata
 assert BankAccountSnapshot.metadata is Base.metadata
 assert DescriptionSnapshot.metadata is DescriptionTemplate.metadata is Base.metadata
 assert ProductAlias.metadata is ProductMergeRecord.metadata is Base.metadata
+assert PriceList.metadata is PriceVersion.metadata is Base.metadata
 settings = DatabaseSettings.from_environment()
 
 if context.is_offline_mode():
