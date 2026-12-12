@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import DBAPIError
 from test_authorization import ORIGIN, create_company, create_user, grant
 from test_authorization import auth_env as auth_env
@@ -20,11 +20,13 @@ from test_suppliers import write
 from yihe_api.audit.models import AuditLog
 from yihe_api.auth.router import session_factory
 from yihe_api.main import app
+from yihe_api.master_data.customer_spreadsheet import values_from_csv
 from yihe_api.product_categories.governance import capture_historical_category
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.products import service, tracking
 from yihe_api.products.imports import COLUMNS
 from yihe_api.products.models import ProductBrand, ProductSPU, ProductUnit
+from yihe_api.products.schemas import SKUCreate
 
 ROOT = "/api/v1/products"
 CAT = "/api/v1/product-categories"
@@ -265,8 +267,42 @@ def batch_action(client, headers, id, action, version, *, key=None, **extra):
     return write(client, headers, "POST", f"{url}/{action}", payload, key)
 
 
-@pytest.mark.parametrize("count", [1, 200])
-def test_frozen_import_batch(catalog, count):
+@pytest.mark.parametrize("count", [1, 200, 1000, 5000, 10000])
+def test_frozen_import_batch(catalog, count, monkeypatch):
+    total_started = perf_counter()
+    normalize_s = duplicate_sql_s = duplicate_queries = 0
+    db_engine = session_factory().kw["bind"]
+    validate = SKUCreate.model_validate
+
+    def timed_validate(*args, **kwargs):
+        nonlocal normalize_s
+        started = perf_counter()
+        try:
+            return validate(*args, **kwargs)
+        finally:
+            normalize_s += perf_counter() - started
+
+    def query_started(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith(("SELECT product_sku.id ", "SELECT product_sku.brand_id,")):
+            context.t024_duplicate_started = perf_counter()
+
+    def query_finished(conn, cursor, statement, parameters, context, executemany):
+        nonlocal duplicate_sql_s, duplicate_queries
+        if (started := getattr(context, "t024_duplicate_started", None)) is not None:
+            duplicate_sql_s += perf_counter() - started
+            duplicate_queries += 1
+
+    def database_resources():
+        with session_factory()() as db:
+            return tuple(
+                db.execute(
+                    text("""
+                SELECT blks_read, blks_hit, temp_bytes FROM pg_stat_database
+                WHERE datname = current_database()
+            """)
+                ).one()
+            )
+
     client, maker, reviewer = catalog
     _, cat, _ = model(catalog, "serial")
     for format in ("csv", "xlsx"):
@@ -274,8 +310,20 @@ def test_frozen_import_batch(catalog, count):
         assert result.status_code == 200, result.text
     raw = product_file(count)
     started = perf_counter()
-    result = upload(client, maker, raw)
-    preview_seconds = perf_counter() - started
+    assert len(values_from_csv(raw, max_rows=count)) == count + 1
+    parse_seconds = perf_counter() - started
+    database_before = database_resources()
+    with monkeypatch.context() as measure:
+        measure.setattr(SKUCreate, "model_validate", staticmethod(timed_validate))
+        event.listen(db_engine, "before_cursor_execute", query_started)
+        event.listen(db_engine, "after_cursor_execute", query_finished)
+        try:
+            started = perf_counter()
+            result = upload(client, maker, raw)
+            preview_seconds = perf_counter() - started
+        finally:
+            event.remove(db_engine, "before_cursor_execute", query_started)
+            event.remove(db_engine, "after_cursor_execute", query_finished)
     id = result["batch_id"]
     assert not result["errors"] and result["new_spus"] == (count + 3) // 4, result
     assert client.get(ROOT + "/skus", headers=maker).json() == []
@@ -290,7 +338,9 @@ def test_frozen_import_batch(catalog, count):
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, maker, id, "approve", 2).status_code == 403
     assert client.get(f"{IMPORT}/batches/{id}/source", headers=reviewer).content == raw
+    started = perf_counter()
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
+    approval_seconds = perf_counter() - started
     key = str(uuid4())
     started = perf_counter()
     result = batch_action(client, maker, id, "commit", 3, key=key)
@@ -306,7 +356,27 @@ def test_frozen_import_batch(catalog, count):
     batch = client.get(f"{IMPORT}/batches/{id}", headers=reviewer).json()
     assert batch["status"] == "COMMITTED" and batch["sku_count"] == count
     assert batch["source_file_sha256"] == hashlib.sha256(raw).hexdigest()
-    assert len(client.get(ROOT + "/skus?limit=200", headers=maker).json()) == count
+    total = 0
+    while total < count:
+        page = client.get(f"{ROOT}/skus?limit=200&offset={total}", headers=maker).json()
+        assert page
+        total += len(page)
+    assert total == count
+    assert client.get(f"{ROOT}/skus?limit=200&offset={count}", headers=maker).json() == []
+    if count >= 1000:
+        import resource
+
+        db_delta = tuple(a - b for a, b in zip(database_resources(), database_before, strict=True))
+
+        print(
+            f"T024 rows={count} parse_s={parse_seconds:.3f} preview_s={preview_seconds:.3f} "
+            f"commit_s={commit_seconds:.3f} "
+            f"peak_rss_kib={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} "
+            f"persisted_skus={total} approval_s={approval_seconds:.3f} "
+            f"total_s={perf_counter() - total_started:.3f} normalize_s={normalize_s:.3f} "
+            f"duplicate_sql_s={duplicate_sql_s:.3f} duplicate_queries={duplicate_queries} "
+            f"pg_read_hit_temp_delta={db_delta}"
+        )
 
 
 def test_existing_spu_and_stale_category(catalog):
@@ -347,10 +417,11 @@ def test_existing_spu_and_stale_category(catalog):
     assert client.get(ROOT + "/skus", headers=maker).json() == []
 
 
-def test_last_sku_failure_rolls_back_all_new_products(catalog, monkeypatch):
+@pytest.mark.parametrize("count", [5, 1000, 5000, 10000])
+def test_last_sku_failure_rolls_back_all_new_products(catalog, monkeypatch, count):
     client, maker, reviewer = catalog
     model(catalog, "serial")
-    id = upload(client, maker, product_file(5))["batch_id"]
+    id = upload(client, maker, product_file(count))["batch_id"]
     assert batch_action(client, maker, id, "submit", 1).status_code == 200
     assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
     original = service.create_sku
@@ -359,16 +430,27 @@ def test_last_sku_failure_rolls_back_all_new_products(catalog, monkeypatch):
     def fail_last(db, company, actor, payload, **kwargs):
         nonlocal calls
         calls += 1
-        if calls > 5:
+        if calls > count:
             spu = db.get_one(ProductSPU, payload.spu_id)
             assert spu.approved_by and spu.approved_by != spu.created_by
-        if calls == 10:
+        if calls == count * 2:
             payload = payload.model_copy(update={"sku_no": "IMPORT-0"})
         return original(db, company, actor, payload, **kwargs)
 
     monkeypatch.setattr(service, "create_sku", fail_last)
-    result = batch_action(client, maker, id, "commit", 3)
-    assert result.status_code == 409 and calls == 10
+    started = perf_counter()
+    key = str(uuid4())
+    result = batch_action(client, maker, id, "commit", 3, key=key)
+    rollback_seconds = perf_counter() - started
+    assert result.status_code == 409 and calls == count * 2
+    started = perf_counter()
+    replay = batch_action(client, maker, id, "commit", 3, key=key)
+    assert replay.status_code == 409 and replay.headers["Idempotency-Replayed"] == "true"
+    assert calls == count * 2
+    print(
+        f"T024 rollback rows={count} rollback_s={rollback_seconds:.3f} "
+        f"replay_s={perf_counter() - started:.3f} persisted_skus=0"
+    )
     assert len(client.get(ROOT + "/spus", headers=maker).json()) == 1
     assert client.get(ROOT + "/skus", headers=maker).json() == []
     assert client.get(f"{IMPORT}/batches/{id}", headers=maker).json()["status"] == "FAILED"
@@ -416,6 +498,7 @@ def test_reject_reason_and_audit(catalog):
         entry.action: entry for entry in entries if entry.action.startswith("product.import.")
     }
     assert set(product_events) == {
+        "product.import.uploaded",
         "product.import.previewed",
         "product.import.submitted",
         "product.import.rejected",
@@ -557,3 +640,129 @@ def test_referenced_category_impact_and_historical_capture(catalog, monkeypatch)
         row.name = "更新后的分类名"
         db.flush()
         assert snapshot.category_path[-1][1] != row.name
+
+
+def test_import_template_version_pagination_and_error_download(catalog):
+    client, maker, reviewer = catalog
+    _, category, _ = model(catalog, "serial")
+    template = client.get(f"{IMPORT}/templates/{category}", headers=maker, params={"format": "csv"})
+    assert template.headers["X-Template-Version"] == "1"
+    assert (
+        next(csv.reader(StringIO(template.content.decode("utf-8-sig"))))[-1] == "template_version"
+    )
+    rows = list(csv.reader(StringIO(product_file(2).decode())))
+    rows[0].append("template_version")
+    rows[1].append("1")
+    rows[2].append("999")
+    data = StringIO()
+    csv.writer(data).writerows(rows)
+    result = upload(client, maker, data.getvalue().encode())
+    assert result["total_errors"] == 1
+    batch_id = result["batch_id"]
+    endpoint = f"{IMPORT}/batches/{batch_id}"
+    failures = client.get(f"{endpoint}/rows?result=errors&limit=1", headers=maker).json()
+    assert failures["total"] == 1
+    assert failures["items"][0]["row"] == 3
+    assert failures["items"][0]["code"] == "TEMPLATE_VERSION_UNSUPPORTED"
+    valid = client.get(f"{endpoint}/rows?limit=1", headers=maker).json()
+    assert valid["items"][0]["source_row"] == 2
+    download = client.get(f"{endpoint}/errors", headers=maker)
+    assert download.status_code == 200
+    assert list(csv.reader(StringIO(download.content.decode("utf-8-sig"))))[1][:2] == [
+        "3",
+        "IMPORT-1",
+    ]
+    assert client.get(f"{endpoint}/errors", headers=reviewer).status_code == 403
+    assert batch_action(client, maker, batch_id, "submit", 1).status_code == 409
+
+
+def test_import_requires_and_records_duplicate_decision(catalog):
+    client, maker, reviewer = catalog
+    base, _, _ = model(catalog, "serial")
+    candidate_id = create(
+        client,
+        maker,
+        ROOT + "/skus",
+        {
+            **base,
+            "sku_no": "ORIGINAL",
+            "approved_name_cn": "合成导入配置",
+        },
+    )
+    result = upload(client, maker, product_file(existing=True))
+    batch_id = result["batch_id"]
+    endpoint = f"{IMPORT}/batches/{batch_id}"
+    page = client.get(f"{endpoint}/rows?result=suspected", headers=maker).json()
+    assert page["total"] == 1
+    assert page["items"][0]["source_row"] == 2
+    assert page["items"][0]["candidates"][0]["sku_id"] == candidate_id
+    assert batch_action(client, maker, batch_id, "submit", 1).status_code == 200
+    assert batch_action(client, reviewer, batch_id, "approve", 2).status_code == 422
+    approved = batch_action(
+        client,
+        reviewer,
+        batch_id,
+        "approve",
+        2,
+        duplicate_decisions=[{"row": 2, "decision": "REFER", "reason": "请按 T023 核实"}],
+    )
+    assert approved.status_code == 200, approved.text
+    assert batch_action(client, maker, batch_id, "commit", 3).status_code == 200
+    assert [row["id"] for row in client.get(ROOT + "/skus", headers=maker).json()] == [candidate_id]
+    with session_factory()() as db:
+        audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.entity_id == UUID(batch_id),
+                AuditLog.action == "product.import.duplicate_reviewed",
+            )
+        )
+    assert audit is not None and audit.entity_ref == "2:REFER"
+
+
+def test_excel_import_matches_csv_and_commits(catalog):
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
+    client, maker, reviewer = catalog
+    model(catalog, "serial")
+    raw = product_file(24)
+    rows = list(csv.reader(StringIO(raw.decode("utf-8"))))
+
+    def upload_excel(values):
+        book = Workbook(write_only=True)
+        sheet = book.create_sheet("Products")
+        for row in values:
+            sheet.append(row)
+        output = BytesIO()
+        book.save(output)
+        response = client.post(
+            IMPORT + "/preview",
+            headers=maker,
+            json={
+                "source_filename": "synthetic.xlsx",
+                "format": "xlsx",
+                "content_b64": base64.b64encode(output.getvalue()).decode(),
+            },
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    valid_csv = upload(client, maker, raw)
+    valid_excel = upload_excel(rows)
+    assert not valid_csv["errors"] and not valid_excel["errors"]
+    assert valid_excel["normalized_payload_hash"] == valid_csv["normalized_payload_hash"]
+    invalid_rows = [row.copy() for row in rows]
+    invalid_rows[3][rows[0].index("sku_no")] = "=1+1"
+    invalid = upload_excel(invalid_rows)
+    assert invalid["errors"][0]["row"] == 4
+    errors = client.get(f"{IMPORT}/batches/{invalid['batch_id']}/errors", headers=maker)
+    assert errors.status_code == 200
+    assert next(iter(list(csv.reader(StringIO(errors.content.decode("utf-8-sig"))))[1])) == "4"
+    batch = valid_excel["batch_id"]
+    assert not client.get(ROOT + "/skus", headers=maker).json()
+    assert batch_action(client, maker, batch, "submit", 1).status_code == 200
+    assert batch_action(client, reviewer, batch, "approve", 2).status_code == 200
+    assert batch_action(client, maker, batch, "commit", 3).status_code == 200
+    persisted = client.get(ROOT + "/skus", headers=maker).json()
+    assert {row["sku_no"] for row in persisted} == {f"IMPORT-{i}" for i in range(24)}

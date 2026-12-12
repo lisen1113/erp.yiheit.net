@@ -5,12 +5,12 @@ import hashlib
 import json
 from datetime import UTC, datetime
 from io import BytesIO, StringIO
-from typing import Any, cast
+from typing import Any, Literal, cast
 from uuid import UUID, uuid5
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from openpyxl import Workbook  # type: ignore[import-untyped]
 from openpyxl.utils.exceptions import InvalidFileException  # type: ignore[import-untyped]
 from pydantic import BaseModel, Field, ValidationError
@@ -18,7 +18,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 
-from yihe_api.audit.service import Actor
+from yihe_api.audit.models import AuditLog
+from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
 from yihe_api.errors import ApiError, ErrorCode, error_response
 from yihe_api.idempotency.service import FinalFailure, Success
@@ -26,6 +27,7 @@ from yihe_api.master_data.customer_spreadsheet import (
     Format,
     ImportFile,
     ImportIssue,
+    SpreadsheetError,
     values_from_csv,
     values_from_xlsx,
 )
@@ -33,8 +35,10 @@ from yihe_api.master_data.router import Idempotency
 from yihe_api.product_categories.imports import Preview, actor_for, decode
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_categories.router import lineage, load, rules
+from yihe_api.product_dedup.service import candidates, normalized
 from yihe_api.products import service
 from yihe_api.products.models import (
+    LegacyProductMap,
     ProductBrand,
     ProductImportBatch,
     ProductSKU,
@@ -48,6 +52,9 @@ from yihe_api.rbac.router import Current
 
 router = APIRouter(prefix="/product-import", tags=["product-import"])
 PATH = "/api/v1/product-import"
+MAX_IMPORT_ROWS = 10_000
+MAX_IMPORT_FILE = 4 * 1024 * 1024
+MAX_CELL_LENGTH = 16_384
 COLUMNS = (
     "category_code",
     "brand_code",
@@ -69,13 +76,17 @@ COLUMNS = (
 )
 
 
+TEMPLATE_VERSION = "1"
+VERSIONED_COLUMNS = (*COLUMNS, "template_version")
+
+
 @router.get("/templates/{category_id}", operation_id="downloadProductTemplate")
 def template(category_id: UUID, db: DB, principal: Current, format: Format = "xlsx") -> Response:
     require(principal, "import")
     category = service.availability(db, principal.user.company_id, category_id)
     if format == "csv":
         output = StringIO(newline="")
-        csv.writer(output).writerow(COLUMNS)
+        csv.writer(output).writerow(VERSIONED_COLUMNS)
         data = output.getvalue().encode("utf-8-sig")
         media = "text/csv; charset=utf-8"
     else:
@@ -83,7 +94,7 @@ def template(category_id: UUID, db: DB, principal: Current, format: Format = "xl
         sheet = book.active
         assert sheet is not None
         sheet.title = "Products"
-        sheet.append(COLUMNS)
+        sheet.append(VERSIONED_COLUMNS)
         for cell in sheet[1]:
             sheet.column_dimensions[cell.column_letter].number_format = "@"
             sheet.column_dimensions[cell.column_letter].width = 25
@@ -95,7 +106,10 @@ def template(category_id: UUID, db: DB, principal: Current, format: Format = "xl
     return Response(
         data,
         media_type=media,
-        headers={"Content-Disposition": f'attachment; filename="products-{category.id}.{format}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="products-{category.id}.{format}"',
+            "X-Template-Version": TEMPLATE_VERSION,
+        },
     )
 
 
@@ -114,6 +128,7 @@ def flag(value: str) -> bool:
 
 
 class ProductPreview(Preview):
+    total_errors: int = 0
     new_spus: int = 0
     existing_spu_skus: int = 0
     batch_id: UUID | None = None
@@ -124,20 +139,30 @@ def process(
     db: Session, actor: Actor, format: Format, data: bytes
 ) -> tuple[ProductPreview, dict[str, Any]]:
     report = ProductPreview(creates=0, updates=0, conflicts=0, errors=[])
-    plan: dict[str, Any] = {"spus": {}, "skus": []}
+    plan: dict[str, Any] = {"spus": {}, "skus": [], "capture_version": 1}
 
     try:
         rows = (
-            values_from_csv(data, max_rows=500)
+            values_from_csv(data, max_rows=MAX_IMPORT_ROWS)
             if format == "csv"
-            else values_from_xlsx(data, max_rows=500)
+            else values_from_xlsx(
+                data,
+                max_rows=MAX_IMPORT_ROWS,
+                max_expanded_bytes=24 * 1024 * 1024,
+                max_columns=len(VERSIONED_COLUMNS) + 1,
+                reject_external_parts=True,
+            )
         )
+    except SpreadsheetError as exc:
+        report.errors.append(exc.issue)
+        return report, plan
     except (ValueError, KeyError, BadZipFile, InvalidFileException, ParseError):
         report.errors.append(
             ImportIssue(row=1, field="file", code="INVALID_FILE", message="无法读取商品导入文件")
         )
         return report, plan
-    if not rows or tuple(v for v in rows[0][1] if v is not None) != COLUMNS:
+    columns = tuple(rows[0][1]) if rows else ()
+    if columns not in (COLUMNS, VERSIONED_COLUMNS) or (rows and rows[0][2]):
         report.errors.append(
             ImportIssue(
                 row=1, field="file", code="INVALID_HEADER", message="请使用标准商品主数据模板"
@@ -145,17 +170,80 @@ def process(
         )
         return report, plan
 
+    existing_sku_ids = set(
+        db.scalars(
+            select(ProductSKU.id).where(
+                ProductSKU.company_id == actor.company_id,
+                ProductSKU.is_active.is_(True),
+                ProductSKU.is_deleted.is_(False),
+                ProductSKU.status == "ACTIVE",
+            )
+        )
+    )
+    legacy_candidates: dict[str, set[UUID]] = {}
+    for legacy_id, legacy_name, sku_id in db.execute(
+        select(
+            LegacyProductMap.legacy_product_id,
+            LegacyProductMap.legacy_name,
+            LegacyProductMap.target_sku_id,
+        )
+        .where(LegacyProductMap.company_id == actor.company_id)
+        .execution_options(yield_per=1000)
+    ):
+        if sku_id in existing_sku_ids and sku_id is not None:
+            for identifier in (legacy_id, legacy_name):
+                legacy_candidates.setdefault(normalized(identifier), set()).add(sku_id)
+    known_mpns = {
+        (brand_id, normalized(mpn))
+        for brand_id, mpn in db.execute(
+            select(ProductSKU.brand_id, ProductSKU.manufacturer_part_no)
+            .where(
+                ProductSKU.company_id == actor.company_id,
+                ProductSKU.manufacturer_part_no.is_not(None),
+            )
+            .execution_options(yield_per=1000)
+        )
+        if mpn
+    }
     for number, cells, formulas in rows[1:]:
+        oversized = next(
+            (
+                i
+                for i, cell in enumerate(cells)
+                if isinstance(cell, str) and len(cell) > MAX_CELL_LENGTH
+            ),
+            None,
+        )
+        if oversized is not None:
+            report.errors.append(
+                ImportIssue(
+                    row=number,
+                    field=str(columns[oversized]) if oversized < len(columns) else "file",
+                    code="CELL_TOO_LONG",
+                    message="单元格内容超出长度限制。",
+                )
+            )
+            continue
         if not any(v not in (None, "") for v in cells) and not formulas:
             continue
         field = "file"
         try:
-            if formulas or len(cells) > len(COLUMNS):
+            if formulas or len(cells) > len(columns):
                 raise ValueError("Invalid shape")
             values = {
                 k: str(v).strip() if v is not None else ""
-                for k, v in zip(COLUMNS, cells, strict=False)
+                for k, v in zip(columns, cells, strict=False)
             }
+            if columns == VERSIONED_COLUMNS and values.get("template_version") != TEMPLATE_VERSION:
+                report.errors.append(
+                    ImportIssue(
+                        row=number,
+                        field="template_version",
+                        code="TEMPLATE_VERSION_UNSUPPORTED",
+                        message="请在每行填写模板版本 1。其他版本请下载当前模板后迁移。",
+                    )
+                )
+                continue
             with db.begin_nested():
                 field = "category_code"
                 category = db.scalar(
@@ -250,6 +338,14 @@ def process(
                     payload[field] = flag(values.get(field, ""))
                 field = "sku_no"
                 sku_input = SKUCreate.model_validate(payload)
+                mpn_key = (
+                    (brand.id, normalized(sku_input.manufacturer_part_no))
+                    if sku_input.manufacturer_part_no
+                    else None
+                )
+                if mpn_key is not None and mpn_key in known_mpns:
+                    field = "manufacturer_part_no"
+                    raise FinalFailure(ErrorCode.PRODUCT_CODE_CONFLICT)
                 field = "attributes"
                 encoded_attributes = json.dumps(sku_input.attributes, allow_nan=False).encode()
                 if len(encoded_attributes) > 16384:
@@ -285,8 +381,43 @@ def process(
                         "tracking_mode": sku.tracking_mode,
                     }
                 ).model_dump(mode="json")
+                matches = candidates(db, actor.company_id, sku.id, eligible=existing_sku_ids)
+                evidence = [
+                    {
+                        "sku_id": str(match.sku.id),
+                        "sku_no": match.sku.sku_no,
+                        "reason": match.reason,
+                    }
+                    for match in matches
+                ]
+                legacy_ids = legacy_candidates.get(
+                    normalized(sku.sku_no), set()
+                ) | legacy_candidates.get(normalized(sku.approved_name_cn), set())
+                for legacy_sku_id in sorted(legacy_ids - {match.sku.id for match in matches}):
+                    legacy_sku = service.get(db, ProductSKU, actor.company_id, legacy_sku_id)
+                    evidence.append(
+                        {
+                            "sku_id": str(legacy_sku_id),
+                            "sku_no": legacy_sku.sku_no,
+                            "reason": "LEGACY_MAPPING",
+                        }
+                    )
                 record = {
+                    **(
+                        {
+                            "source_row": number,
+                            "candidates": evidence,
+                        }
+                        if evidence
+                        else {}
+                    ),
                     "input": normalized_sku,
+                    "source_row": number,
+                    **(
+                        {"template_version": TEMPLATE_VERSION}
+                        if columns == VERSIONED_COLUMNS
+                        else {}
+                    ),
                     "spu_id": str(spu.id),
                     "spu_version": spu.version_no,
                     "category_id": str(category.id),
@@ -297,6 +428,8 @@ def process(
                     "brand": [str(brand.id), brand.version_no],
                     "unit": [str(actual_unit.id), actual_unit.version_no],
                 }
+            if mpn_key is not None:
+                known_mpns.add(mpn_key)
             if new:
                 plan["spus"][str(spu.id)] = spu_data.model_dump(mode="json")
                 report.new_spus += 1
@@ -338,10 +471,24 @@ def process(
         report.errors.append(
             ImportIssue(row=2, field="file", code="EMPTY_FILE", message="没有商品数据行")
         )
+    if report.errors:
+        identifiers = {}
+        for number, cells, formulas in rows[1:]:
+            identifiers[number] = {
+                name: str(cells[index])[:128]
+                for name in ("sku_no", "manufacturer_part_no")
+                if (index := columns.index(name)) < len(cells)
+                and index not in formulas
+                and cells[index] is not None
+            }
+        plan["issues"] = [
+            {**issue.model_dump(), **identifiers.get(issue.row, {})} for issue in report.errors
+        ]
     return report, plan
 
 
 class ProductImportUpload(ImportFile):
+    content_b64: str = Field(min_length=1, max_length=4 * ((MAX_IMPORT_FILE + 2) // 3))
     source_filename: str = Field(min_length=1, max_length=180)
 
 
@@ -349,6 +496,18 @@ class BatchAction(BaseModel):
     version_no: int = Field(ge=1)
     preview_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     source_file_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class DuplicateDecision(BaseModel):
+    row: int = Field(ge=2, le=MAX_IMPORT_ROWS + 1)
+    decision: Literal["NEW", "SKIP", "REFER"]
+    reason: str = Field(min_length=1, max_length=500, pattern=r"\S")
+
+
+class Approve(BatchAction):
+    duplicate_decisions: list[DuplicateDecision] = Field(
+        default_factory=list, max_length=MAX_IMPORT_ROWS
+    )
 
 
 class Reject(BatchAction):
@@ -411,10 +570,10 @@ def preview(
     require(principal, "import")
     require(principal, "create")
     actor = actor_for(request)
-    data = decode(payload)
+    data = decode(payload, max_file=MAX_IMPORT_FILE)
     result, plan = inspect_upload(db, actor, payload.format, data)
-    if result.errors:
-        return result
+    if result.errors and "issues" not in plan:
+        plan["issues"] = [issue.model_dump() for issue in result.errors]
     source_hash = hashlib.sha256(data).hexdigest()
     normalized_hash = digest(plan)
     preview_hash = digest([source_hash, payload.format, normalized_hash])
@@ -429,16 +588,25 @@ def preview(
         normalized_payload=plan,
         created_by=actor.user_id,
         updated_by=actor.user_id,
-        row_count=result.creates,
+        row_count=result.creates + len({issue.row for issue in result.errors}),
+        status="FAILED" if result.errors else "PREVIEWED",
+        failure_code="VALIDATION_ERROR" if result.errors else None,
         spu_count=result.new_spus,
         sku_count=result.creates,
         existing_spu_sku_count=result.existing_spu_skus,
     )
     db.add(batch)
     db.flush()
+    event(db, request, actor, batch, "uploaded")
     event(db, request, actor, batch, "previewed")
+    if result.conflicts or any(row.get("candidates") for row in plan["skus"]):
+        event(db, request, actor, batch, "duplicate_detected")
+    if result.errors:
+        event(db, request, actor, batch, "failed")
     result.batch_id, result.preview_token = batch.id, preview_hash
     result.normalized_payload_hash = normalized_hash
+    result.total_errors = len(result.errors)
+    result.errors = result.errors[:50]
     return result
 
 
@@ -496,7 +664,73 @@ def batches(db: DB, principal: Current) -> list[dict[str, Any]]:
 def detail(id: UUID, db: DB, principal: Current) -> dict[str, Any]:
     read_access(principal)
     batch = batch_for(db, principal.user.company_id, id)
-    return {**summary(batch), "normalized_payload": batch.normalized_payload}
+    plan = batch.normalized_payload
+    pending = sum(bool(row.get("candidates")) for row in plan["skus"])
+    return {
+        **summary(batch),
+        "passed_count": len(plan["skus"]) - pending,
+        "failed_count": len({issue["row"] for issue in plan.get("issues", [])}),
+        "review_count": pending,
+    }
+
+
+@router.get("/batches/{id}/rows", operation_id="listProductImportRows")
+def batch_rows(
+    id: UUID,
+    db: DB,
+    principal: Current,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    result: Literal["passed", "errors", "conflicts", "suspected"] = "passed",
+) -> dict[str, Any]:
+    read_access(principal)
+    batch = batch_for(db, principal.user.company_id, id)
+    rows = (
+        batch.normalized_payload["skus"]
+        if result in {"passed", "suspected"}
+        else batch.normalized_payload.get("issues", [])
+    )
+    if result == "suspected":
+        rows = [row for row in rows if row.get("candidates")]
+    if result == "conflicts":
+        rows = [row for row in rows if row["code"] in {"CONFLICT", "PRODUCT_CODE_CONFLICT"}]
+    return {"total": len(rows), "items": rows[offset : offset + limit]}
+
+
+def csv_text(value: object) -> str:
+    text = str(value)
+    if text.lstrip().startswith(("=", "+", "-", "@")) or (text and ord(text[0]) < 32):
+        return "'" + text
+    return text
+
+
+@router.get("/batches/{id}/errors", operation_id="downloadProductImportErrors")
+def batch_errors(id: UUID, db: DB, principal: Current) -> Response:
+    read_access(principal)
+    batch = batch_for(db, principal.user.company_id, id)
+    if batch.created_by != principal.user.id:
+        raise ApiError(ErrorCode.FORBIDDEN)
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(
+        ("原始行号", "SKU Code", "Part Number", "错误字段", "错误码", "中文原因", "建议处理方式")
+    )
+    for issue in batch.normalized_payload.get("issues", []):
+        writer.writerow(
+            [
+                csv_text(issue.get(key, ""))
+                for key in ("row", "sku_no", "manufacturer_part_no", "field", "code", "message")
+            ]
+            + ["修正对应字段并重新上传。"]
+        )
+    return Response(
+        output.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="sku-errors-{id}.csv"',
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/batches/{id}/source", operation_id="downloadProductImportSource")
@@ -529,6 +763,33 @@ def verify(batch: ProductImportBatch, payload: BatchAction) -> None:
         raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
 
 
+def review_duplicates(
+    db: Session, request: Request, actor: Actor, batch: ProductImportBatch, payload: Approve
+) -> None:
+    required = {
+        row["source_row"] for row in batch.normalized_payload["skus"] if row.get("candidates")
+    }
+    by_row = {decision.row: decision for decision in payload.duplicate_decisions}
+    if set(by_row) != required or len(by_row) != len(payload.duplicate_decisions):
+        raise FinalFailure(ErrorCode.VALIDATION_ERROR)
+    for decision in by_row.values():
+        audit_change(
+            db,
+            request=request,
+            actor=actor,
+            company_id=actor.company_id,
+            category=Category.MASTER_DATA,
+            entity_type="product_import_batch",
+            entity_id=batch.id,
+            action="product.import.duplicate_reviewed",
+            entity_ref=f"{decision.row}:{decision.decision}",
+            metadata={
+                "import_review_reason": decision.reason.strip(),
+                "preview_hash": batch.preview_hash,
+            },
+        )
+
+
 def transition(
     id: UUID, payload: BatchAction, request: Request, db: DB, principal: Current, action: str
 ) -> Response:
@@ -554,6 +815,9 @@ def transition(
                     raise FinalFailure(ErrorCode.VALIDATION_ERROR)
                 label = "rejected"
             else:
+                if not isinstance(payload, Approve):
+                    raise FinalFailure(ErrorCode.VALIDATION_ERROR)
+                review_duplicates(tx, request, actor, batch, payload)
                 batch.status, batch.approved_by, batch.approved_at = "APPROVED", actor.user_id, now
                 label = "approved"
         batch.version_no += 1
@@ -561,13 +825,16 @@ def transition(
         event(tx, request, actor, batch, label)
         return Success("product_import_batch", id)
 
+    projection = payload.model_dump(mode="json")
+    if isinstance(payload, Approve):
+        projection["duplicate_decisions_hash"] = digest(projection.pop("duplicate_decisions"))
     return execute(
         db,
         request,
         action,
         "product_import_batch",
         f"{PATH}/batches/{{id}}/{action}",
-        payload.model_dump(mode="json"),
+        projection,
         work,
         id,
     )
@@ -582,7 +849,7 @@ def submit(
 
 @router.post("/batches/{id}/approve", operation_id="approveProductImport")
 def approve(
-    id: UUID, payload: BatchAction, request: Request, db: DB, principal: Current, key: Idempotency
+    id: UUID, payload: Approve, request: Request, db: DB, principal: Current, key: Idempotency
 ) -> Response:
     return transition(id, payload, request, db, principal, "approve")
 
@@ -614,10 +881,38 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
     report, current = inspect_upload(
         tx, actor, cast(Format, batch.source_format), batch.source_file
     )
+    if "capture_version" not in plan:
+        current.pop("capture_version", None)
+        for row in current["skus"]:
+            row.pop("source_row", None)
     if report.errors or digest(current) != batch.normalized_payload_hash:
         raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
 
+    reviews = {
+        ref.split(":", 1)[0]: ref.split(":", 1)[1]
+        for ref in tx.scalars(
+            select(AuditLog.entity_ref).where(
+                AuditLog.company_id == actor.company_id,
+                AuditLog.entity_id == batch.id,
+                AuditLog.action == "product.import.duplicate_reviewed",
+                AuditLog.actor_user_id == batch.approved_by,
+            )
+        )
+        if ref
+    }
+    eligible_rows = []
+    for row in plan["skus"]:
+        if row.get("candidates"):
+            decision = reviews.get(str(row["source_row"]))
+            if decision not in {"NEW", "SKIP", "REFER"}:
+                raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
+            if decision != "NEW":
+                continue
+        eligible_rows.append(row)
+    selected_spus = {row["spu_id"] for row in eligible_rows}
     for raw_id, document in plan["spus"].items():
+        if raw_id not in selected_spus:
+            continue
         spu = service.create_spu(
             tx,
             actor.company_id,
@@ -630,11 +925,11 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
             tx, request, actor, "product_spu", spu.id, "created", metadata={"related_id": batch.id}
         )
     tx.flush()
-    for id in sorted({UUID(row["spu_id"]) for row in plan["skus"]}):
+    for id in sorted({UUID(id) for id in selected_spus}):
         spu = service.get(tx, ProductSPU, actor.company_id, id)
         if not spu.approved_at or not spu.approved_by or not spu.is_active:
             raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
-    for row in plan["skus"]:
+    for row in eligible_rows:
         sku = service.create_sku(
             tx, actor.company_id, batch.submitted_by, SKUCreate.model_validate(row["input"])
         )

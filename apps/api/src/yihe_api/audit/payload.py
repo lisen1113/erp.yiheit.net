@@ -41,6 +41,7 @@ class Field(StrEnum):
     SPU_COUNT = "spu_count"
     SKU_COUNT = "sku_count"
     IMPORT_RESULT = "import_result"
+    IMPORT_REVIEW_REASON = "import_review_reason"
     BANK_LAST4 = "last4"
     BANK_FINGERPRINT_PREFIX = "fingerprint_prefix"
     BANK_OPENING_BALANCE = "opening_balance"
@@ -145,6 +146,8 @@ def permission_codes(values: Iterable[str]) -> list[str]:
 
 
 def validate(field: Field, value: object) -> AuditValue:
+    if field == Field.IMPORT_REVIEW_REASON and isinstance(value, str) and 0 < len(value) <= 500:
+        return value
     if field == Field.CATEGORY_ERROR_CODE and isinstance(value, str):
         if re.fullmatch(r"[A-Z][A-Z0-9_]{0,79}", value):
             return value

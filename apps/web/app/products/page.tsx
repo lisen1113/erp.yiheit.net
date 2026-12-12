@@ -8,6 +8,7 @@ import { createAuthSession } from "../../lib/auth-session";
 import { permissionState } from "../../lib/authorization";
 import { Descriptions } from "./descriptions";
 import { SkuDedup } from "./sku-dedup";
+import { ImportRows, type DuplicateDecision } from "./import-rows";
 
 type Grants = components["schemas"]["EffectivePermissions"];
 type Row = { id: string; version_no: number; [key: string]: unknown };
@@ -45,6 +46,7 @@ export default function Products() {
   const [batch, setBatch] = useState<Row>();
   const [rejectReason, setRejectReason] = useState("");
   const [reviewed, setReviewed] = useState(false);
+  const [duplicateDecisions, setDuplicateDecisions] = useState<Record<number, DuplicateDecision>>({});
   const [templateCategory, setTemplateCategory] = useState<string>();
   const [form] = Form.useForm();
   const pending = useRef<{ identity: string; operation: ReturnType<typeof createIdempotentOperation> } | null>(null);
@@ -151,16 +153,17 @@ export default function Products() {
   async function openBatch(id: string) {
     setReviewed(false);
     setRejectReason("");
+    setDuplicateDecisions({});
     setBatch((await apiRequest<Row>(`/api/v1/product-import/batches/${id}`, {headers: headers()})).data);
   }
 
-  async function downloadSource(id: string) {
+  async function downloadSource(id: string, kind: "source" | "errors" = "source") {
     try {
-      const response = await fetch(`/api/v1/product-import/batches/${id}/source`, {headers: headers()});
+      const response = await fetch(`/api/v1/product-import/batches/${id}/${kind}`, {headers: headers()});
       if (!response.ok) throw new Error("下载原文件失败。");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a"); link.href = url;
-      link.download = String(batch?.source_filename ?? "product-import");
+      link.download = kind === "errors" ? "sku-errors.csv" : String(batch?.source_filename ?? "product-import");
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (e) { fail(e); }
@@ -170,7 +173,7 @@ export default function Products() {
     if (!file) return;
     try {
       const format = file.name.toLowerCase().split(".").at(-1);
-      if (!format || !["csv", "xlsx"].includes(format) || file.size > 256 * 1024) throw new Error("请选择不超过 256 KiB 的 Excel 或 CSV。");
+      if (!format || !["csv", "xlsx"].includes(format) || file.size > 4 * 1024 * 1024) throw new Error("请选择不超过 4 MiB 的 Excel 或 CSV。");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const payload = {format, source_filename: file.name, content_b64: btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""))};
       const result = (await apiRequest<ImportResult>("/api/v1/product-import/preview", {method: "POST", headers: headers(), body: JSON.stringify(payload)})).data;
@@ -183,7 +186,8 @@ export default function Products() {
   async function batchCommand(action: "submit" | "approve" | "reject" | "commit") {
     if (!batch) return;
     await write(`/api/v1/product-import/batches/${batch.id}/${action}`, "POST", {
-      version_no: batch.version_no, preview_hash: batch.preview_hash,
+      version_no: batch.version_no,
+      ...(action === "approve" ? { duplicate_decisions: Object.values(duplicateDecisions) } : {}), preview_hash: batch.preview_hash,
       source_file_sha256: batch.source_file_sha256,
       ...(action === "reject" ? {reason: rejectReason.trim()} : {}),
     });
@@ -264,13 +268,15 @@ export default function Products() {
           {title: "操作", render: (_, row) => <Button onClick={() => void openBatch(row.id).catch(fail)}>查看批次</Button>},
         ]} />
         {batch && <Card title={`批次 ${String(batch.status)}`}>
+          <Typography.Paragraph>共 {String(batch.row_count)} 行 · 通过 {String(batch.passed_count)} · 失败 {String(batch.failed_count)} · 疑似重复 {String(batch.review_count)}</Typography.Paragraph>
           <Typography.Paragraph>文件 SHA-256 {String(batch.source_file_sha256)}</Typography.Paragraph>
           <Typography.Paragraph>新 SPU {String(batch.spu_count)} · 新 SKU {String(batch.sku_count)} · 已有 SPU 下的 SKU {String(batch.existing_spu_sku_count)}</Typography.Paragraph>
           <Typography.Paragraph>提交人 {String(batch.submitted_by ?? "—")} · 审核人 {String(batch.approved_by ?? "—")}</Typography.Paragraph>
           <Typography.Paragraph>批准时间 {String(batch.approved_at ?? "—")} · 提交结果 {String(batch.failure_code ?? batch.committed_at ?? batch.status)}</Typography.Paragraph>
           {typeof batch.rejection_reason === "string" && <Typography.Paragraph>{batch.rejection_reason}</Typography.Paragraph>}
           <Button onClick={() => void downloadSource(batch.id)}>下载原文件</Button>
-          <details><summary>查看冻结的标准化商品</summary><pre>{JSON.stringify(batch.normalized_payload, null, 2)}</pre></details>
+          <Button onClick={() => void downloadSource(batch.id, "errors")}>下载错误清单</Button>
+          <ImportRows key={batch.id} batchId={batch.id} headers={headers} onError={fail} decisions={duplicateDecisions} onDecisions={setDuplicateDecisions} reviewable={batch.status === "SUBMITTED" && can("import.approve")} />
           <Space wrap>
             {can("import") && batch.status === "PREVIEWED" && <Button onClick={() => void batchCommand("submit")}>提交审核</Button>}
             {can("import.approve") && batch.status === "SUBMITTED" && <>

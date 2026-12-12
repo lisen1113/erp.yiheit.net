@@ -138,7 +138,11 @@ def differences(source: ProductSKU, target: ProductSKU, a: ProductSPU, b: Produc
     return result
 
 
-def candidates(db: Session, company: UUID, sku_id: UUID) -> list[Candidate]:
+def candidates(
+    db: Session, company: UUID, sku_id: UUID, *, eligible: set[UUID] | None = None
+) -> list[Candidate]:
+    if eligible is not None and not eligible:
+        return []
     source = get(db, ProductSKU, company, sku_id)
     spu = get(db, ProductSPU, company, source.spu_id)
     brand = get(db, ProductBrand, company, source.brand_id)
@@ -171,6 +175,8 @@ def candidates(db: Session, company: UUID, sku_id: UUID) -> list[Candidate]:
         .order_by(ProductSKU.sku_no)
         .execution_options(yield_per=200)
     )
+    if eligible is not None:
+        query = query.where(ProductSKU.id.in_(eligible))
     for sku, model in db.execute(query):
         other_mpn = normalized(sku.manufacturer_part_no or "")
         other_name = normalized(sku.approved_name_cn)
