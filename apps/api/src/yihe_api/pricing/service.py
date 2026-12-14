@@ -10,6 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
+from yihe_api.master_data.customer_models import CustomerProfile
 from yihe_api.pricing.models import PriceSnapshot, PriceVersion, ProductOwnerAssignment
 from yihe_api.pricing.policy import (
     PriceType,
@@ -74,7 +75,7 @@ class PriceCapture:
 
 @dataclass(frozen=True)
 class DocumentApprovalIdentity:
-    applicant_id: UUID
+    applicant_id: UUID | None
     shipment_owner_id: UUID | None
 
 
@@ -196,3 +197,57 @@ def capture_price_snapshot(
             metadata={"related_id": context.sku_id, "maker_id": identity.applicant_id},
         )
     return snapshot
+
+
+class PricingCustomerNotFound(LookupError):
+    """Customer is unavailable within the current company."""
+
+
+def customer_uses_channel_price(db: Session, company_id: UUID, customer_id: UUID) -> bool:
+    customer = db.scalar(
+        select(CustomerProfile).where(
+            CustomerProfile.id == customer_id,
+            CustomerProfile.company_id == company_id,
+            CustomerProfile.is_deleted.is_(False),
+        )
+    )
+    if customer is None:
+        raise PricingCustomerNotFound
+    return customer.is_channel_customer
+
+
+def capture_customer_price_snapshot(
+    db: Session,
+    actor: Actor,
+    *,
+    customer_id: UUID,
+    sku_id: UUID,
+    document_line_version_id: UUID,
+    actual_price: Decimal,
+    tax_rate: Decimal | None = None,
+    approval_reason: str | None = None,
+    negative_margin: bool = False,
+) -> PriceSnapshot:
+    """Capture a decision using the governed customer classification."""
+    return capture_price_snapshot(
+        db,
+        actor,
+        PriceCapture(
+            sku_id=sku_id,
+            document_line_version_id=document_line_version_id,
+            channel_customer=customer_uses_channel_price(db, actor.company_id, customer_id),
+            actual_price=actual_price,
+            tax_rate=tax_rate,
+        ),
+        approval_reason=approval_reason,
+        negative_margin=negative_margin,
+    )
+
+
+def read_price_snapshot(db: Session, company_id: UUID, snapshot_id: UUID) -> PriceSnapshot | None:
+    """Read the original decision without resolving current prices."""
+    return db.scalar(
+        select(PriceSnapshot).where(
+            PriceSnapshot.id == snapshot_id, PriceSnapshot.company_id == company_id
+        )
+    )

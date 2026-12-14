@@ -20,7 +20,11 @@ from yihe_api.master_data.customer_models import CustomerProfile
 from yihe_api.master_data.router import Idempotency
 from yihe_api.pricing.models import PriceList, PriceVersion, ProductOwnerAssignment
 from yihe_api.pricing.policy import PriceType, business_date
-from yihe_api.pricing.service import effective_prices
+from yihe_api.pricing.service import (
+    PricingCustomerNotFound,
+    customer_uses_channel_price,
+    effective_prices,
+)
 from yihe_api.products.models import ProductSPU
 from yihe_api.products.router import audit, execute
 from yihe_api.products.tracking import lock_product_sku
@@ -319,16 +323,10 @@ def effective(
     channel = False
     if customer_id is not None:
         principal.require("customer.view", company=True)
-        customer = db.scalar(
-            select(CustomerProfile).where(
-                CustomerProfile.id == customer_id,
-                CustomerProfile.company_id == company,
-                CustomerProfile.is_deleted.is_(False),
-            )
-        )
-        if customer is None:
-            raise ApiError(ErrorCode.NOT_FOUND)
-        channel = customer.is_channel_customer
+        try:
+            channel = customer_uses_channel_price(db, company, customer_id)
+        except PricingCustomerNotFound as exc:
+            raise ApiError(ErrorCode.NOT_FOUND) from exc
     result = effective_prices(db, company, id, channel_customer=channel)
     return EffectivePriceView(
         status=result.status,
