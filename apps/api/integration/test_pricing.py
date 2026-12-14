@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
+from test_authorization import grant
+from test_customers import payload as customer_payload
 from test_products import ROOT, create, model
 from test_products import auth_env as auth_env
 from test_products import catalog as catalog
@@ -146,6 +148,13 @@ def test_scoped_low_price_capture_persists_immutable_audited_decision(catalog, m
         )
         with pytest.raises(PermissionError, match="DOCUMENT_APPROVAL_IDENTITY_REQUIRED"):
             capture_price_snapshot(db, actor, capture, approval_reason="Independent approval")
+        monkeypatch.setattr(
+            pricing_service,
+            "DOCUMENT_APPROVAL_IDENTITY",
+            lambda *_: DocumentApprovalIdentity(None, owner.id),
+        )
+        with pytest.raises(PermissionError, match="DOCUMENT_APPROVAL_IDENTITY_REQUIRED"):
+            capture_price_snapshot(db, actor, capture, approval_reason="Missing applicant")
         monkeypatch.setattr(pricing_service, "DOCUMENT_APPROVAL_IDENTITY", governed_identity)
         snapshot = capture_price_snapshot(
             db,
@@ -167,3 +176,101 @@ def test_scoped_low_price_capture_persists_immutable_audited_decision(catalog, m
         assert event.reason == "SELF_APPROVED_BY_PRODUCT_OWNER"
     with pytest.raises(IntegrityError), session_factory().begin() as db:
         db.execute(text("DELETE FROM price_snapshot WHERE id = :id"), {"id": identifier})
+
+
+def test_customer_pricing_handoff_reads_frozen_decisions(catalog):  # noqa: F811
+    client, maker, reviewer = catalog
+    base, _, _ = model(catalog, "quantity")
+    sku = create(client, maker, ROOT + "/skus", base)
+    with session_factory().begin() as db:
+        product = db.get(ProductSKU, UUID(sku))
+        user = db.get(User, product.created_by)
+        grant(db, user, "customer.create", "company")
+        grant(db, user, "business_partner.create", "company")
+        grant(db, user, "customer.edit", "company")
+        actor = Actor(product.company_id, user.id, user.employee_id)
+
+    customer = create(client, maker, "/api/v1/customers", customer_payload(str(actor.employee_id)))
+    root = "/api/v1/pricing"
+    book = create(client, maker, root + "/lists", {"code": "SALES", "name": "Sales"})
+    sku_id = UUID(sku)
+
+    def capture(db):
+        return pricing_service.capture_customer_price_snapshot(
+            db,
+            actor,
+            customer_id=UUID(customer),
+            sku_id=sku_id,
+            document_line_version_id=uuid4(),
+            actual_price=Decimal("80.00"),
+        )
+
+    with session_factory().begin() as db:
+        no_reference = capture(db)
+        assert no_reference.decision["reference_unit_price_excl_tax"] is None
+        assert no_reference.decision["min_floor_price_excl_tax"] is None
+        assert no_reference.decision["low_price_approval_status"] == "NOT_REQUIRED"
+
+    def publish(kind, price, source, day, **extra):
+        version = create(
+            client,
+            maker,
+            root + "/versions",
+            {
+                "price_list_id": book,
+                "sku_id": sku,
+                "price_type": kind,
+                "unit_price_excl_tax": price,
+                "effective_date": day.isoformat(),
+                "price_source": source,
+            },
+        )
+        response = write(
+            client,
+            reviewer,
+            "POST",
+            f"{root}/versions/{version}/publish",
+            {"version_no": 1, **extra},
+        )
+        assert response.status_code == 200, response.text
+        return version
+
+    day = business_date()
+    publish("GUIDE_RETAIL", "100.00", "MANUAL", day)
+    publish("MIN_FLOOR", None, "INTERNAL_FLOOR", day)
+    with session_factory().begin() as db:
+        assert capture(db).decision["price_type"] == "GUIDE_RETAIL"
+
+    response = write(
+        client,
+        maker,
+        "PATCH",
+        f"{root}/customers/{customer}/channel",
+        {"version_no": 1, "is_channel_customer": True},
+    )
+    assert response.status_code == 200, response.text
+    with session_factory().begin() as db:
+        assert capture(db).decision["price_type"] == "GUIDE_RETAIL"
+
+    channel = publish("CHANNEL", "90.00", "INTERNAL_CHANNEL", day)
+    with session_factory().begin() as db:
+        frozen = capture(db)
+        identifier = frozen.id
+        decision = dict(frozen.decision)
+        assert decision["price_type"] == "CHANNEL"
+        assert decision["reference_unit_price_excl_tax"] == "90.00"
+        assert decision["min_floor_price_excl_tax"] is None
+
+    publish(
+        "CHANNEL",
+        "95.00",
+        "INTERNAL_CHANNEL",
+        day + timedelta(days=1),
+        replace_version_id=channel,
+    )
+    with session_factory().begin() as db:
+        assert (
+            pricing_service.read_price_snapshot(db, actor.company_id, identifier).decision
+            == decision
+        )
+        assert pricing_service.read_price_snapshot(db, uuid4(), identifier) is None
