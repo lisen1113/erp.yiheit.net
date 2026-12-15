@@ -11,13 +11,13 @@ from zipfile import BadZipFile
 from fastapi import APIRouter, Request, Response
 from openpyxl import Workbook  # type: ignore[import-untyped]
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import literal, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor
 from yihe_api.auth.models import Department, DepartmentGrant, Employee, User
-from yihe_api.auth.router import DB, revoke_all
+from yihe_api.auth.router import DB, available, revoke_all
 from yihe_api.db.models import Company
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Success
@@ -27,7 +27,7 @@ from yihe_api.master_data.router import Idempotency
 from yihe_api.master_data.supplier_models import SupplierProfile
 from yihe_api.pricing.models import ProductOwnerAssignment
 from yihe_api.products.router import audit, execute
-from yihe_api.rbac.models import UserRole
+from yihe_api.rbac.models import Permission, Role, RolePermission, UserRole
 from yihe_api.rbac.policy import ROLE_MANAGE, Scope, company_tree, scope_filters
 from yihe_api.rbac.router import Current, locked_principal
 
@@ -478,6 +478,48 @@ def pending_transfers(
     return result
 
 
+def require_recipient(db: Session, employee: Employee, kind: str) -> None:
+    """The recipient must be entitled to read their own assigned records.
+
+    The caller already checked company, employee and department eligibility.
+    No session is minted and the recipient must still authenticate normally.
+    """
+    company = employee.company_id
+    user = db.scalar(
+        select(User)
+        .where(User.company_id == company, User.employee_id == employee.id)
+        .with_for_update()
+    )
+    now = datetime.now(UTC)
+    if user is None or not available(db, user, now):
+        raise ApiError(ErrorCode.FORBIDDEN)
+    permission: UUID | None = db.scalar(
+        select(Role.id)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .join(RolePermission, RolePermission.role_id == Role.id)
+        .join(Permission, Permission.id == RolePermission.permission_id)
+        .where(
+            Role.company_id == company,
+            UserRole.company_id == company,
+            UserRole.user_id == user.id,
+            Role.is_active.is_(True),
+            Role.is_deleted.is_(False),
+            UserRole.revoked_at.is_(None),
+            UserRole.valid_from <= now,
+            or_(UserRole.valid_until.is_(None), UserRole.valid_until > now),
+            Permission.code == kind + ".view",
+            Permission.is_active.is_(True),
+            or_(
+                literal(user.mfa_enabled),
+                (Role.requires_mfa.is_(False) & (Permission.sensitivity_level == "standard")),
+            ),
+        )
+        .limit(1)
+    )
+    if permission is None:
+        raise ApiError(ErrorCode.FORBIDDEN)
+
+
 @router.post("/handover", operation_id="transferOrganizationResponsibility")
 def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> Response:
     principal = locked_principal(request, db, HANDOVER)
@@ -500,6 +542,7 @@ def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> R
             )
         ):
             raise ApiError(ErrorCode.FORBIDDEN)
+        require_recipient(tx, target, payload.kind)
         profile: CustomerProfile | SupplierProfile | None
         if payload.kind == "customer":
             profile = tx.scalar(

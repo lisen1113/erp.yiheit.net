@@ -298,3 +298,43 @@ def test_scoped_handover_previews_and_reassigns_current_customer(users):
         assert event.details["handover_reason"] == transfer["reason"]
         assert event.details["employee_id"] == original
         assert event.details["related_id"] == transfer["employee_id"]
+
+
+def test_concurrent_handover_has_one_winner_and_one_audit(users):
+    client, identities, company = users
+    original, headers = identities["admin"]
+    customer = create(client, headers, payload(original))
+    with session_factory().begin() as db:
+        manager, _, auth = create_user(db, company, verified=True)
+        grant(db, manager, "organization.handover", "company")
+        grant(db, manager, "customer.edit", "company")
+        expired, _, _ = create_user(db, company)
+        grant(db, expired, "customer.view", "company", expired=True)
+        recipient = str(expired.employee_id)
+    route = "/api/v1/organization/handover"
+    item = client.get(route, headers=auth, params={"employee": original}).json()[0]
+    data = {**item, "reason": "Synthetic transfer", "employee_id": recipient}
+    assert write(client, auth, "POST", route, data).status_code == 403
+    assert write(client, auth, "POST", route, {**data, "reason": "   "}).status_code == 422
+    barrier = Barrier(2)
+
+    def transfer(label):
+        employee = identities[label][0]
+        barrier.wait(timeout=5)
+        return write(
+            client, auth, "POST", route, {**data, "employee_id": employee}
+        ).status_code, employee
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = sorted(pool.map(transfer, ["finance", "unverified"]))
+    assert [s for s, _ in results] == [200, 409]
+    assert (
+        client.get(PATH + "/" + customer, headers=headers).json()["salesperson_id"] == results[0][1]
+    )
+    with session_factory().begin() as db:
+        event = db.scalars(
+            select(AuditLog).where(
+                AuditLog.entity_id == UUID(customer), AuditLog.action == "customer.transferred"
+            )
+        ).one()
+        assert event.details["related_id"] == results[0][1]

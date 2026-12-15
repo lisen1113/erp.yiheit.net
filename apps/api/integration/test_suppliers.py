@@ -273,3 +273,26 @@ def test_supplier_number_concurrent_and_rollback(users):
     assert client.get(PATH, headers=admin).json()["items"][0]["supplier_no"] == "RACE"
     partners = client.get(PARTNERS, headers=admin).json()
     assert partners["total"] == 1, "Losing compound create must roll back its business partner"
+
+
+def test_supplier_handover_requires_current_supplier_access(users):
+    client, identities, company = users
+    original, headers = identities["admin"]
+    supplier = create(client, headers, payload(original))
+    with session_factory().begin() as db:
+        manager, _, auth = create_user(db, company, verified=True)
+        grant(db, manager, "organization.handover", "company")
+        grant(db, manager, "supplier.edit", "company")
+        other, _, _ = create_user(db, company)
+        grant(db, other, "customer.view", "company")
+        recipient = str(other.employee_id)
+    route = "/api/v1/organization/handover"
+    item = client.get(route, headers=auth, params={"employee": original}).json()[0]
+    data = {**item, "reason": "Synthetic transfer", "employee_id": recipient}
+    assert write(client, auth, "POST", route, data).status_code == 403
+    assert client.get(PATH + "/" + supplier, headers=headers).json()["buyer_id"] == original
+    data["employee_id"] = identities["finance"][0]
+    assert write(client, auth, "POST", route, data).status_code == 200
+    assert (
+        client.get(PATH + "/" + supplier, headers=headers).json()["buyer_id"] == data["employee_id"]
+    )
