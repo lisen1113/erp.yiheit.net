@@ -587,3 +587,62 @@ def test_subtree_grant_is_explicit_scoped_and_revocable(auth_env):
             == 200
         )
         assert scope()["customer.view"] == {dept}
+
+
+def test_manager_cannot_expand_own_scope_by_reparenting_or_reassignment(auth_env):
+    from yihe_api.auth.models import Department, DepartmentGrant
+
+    with session_factory().begin() as db:
+        company = create_company(db)
+        admin, _, headers = create_user(db, company, verified=True)
+        grant(db, admin, "organization.manage", "company")
+        grant(db, admin, "customer.view", "department")
+        own = db.get(Employee, admin.employee_id).department_id
+        db.add(
+            DepartmentGrant(
+                company_id=company,
+                user_id=admin.id,
+                department_id=own,
+                permission="customer.view",
+                created_by=admin.id,
+                updated_by=admin.id,
+            )
+        )
+        other, _, _ = create_user(db, company, verified=True)
+        employee = db.get(Employee, other.employee_id)
+        dept = db.get(Department, employee.department_id)
+        emp_id, dept_id = employee.id, dept.id
+        person = {
+            "id": str(emp_id),
+            "employee_no": employee.employee_no,
+            "name": employee.name,
+            "department_id": str(own),
+            "version_no": 1,
+        }
+        move = {
+            "id": str(dept_id),
+            "code": dept.code,
+            "name": dept.name,
+            "parent_id": str(own),
+            "version_no": 1,
+        }
+    path = BASE + "/organization"
+    with TestClient(app, base_url=ORIGIN) as client:
+        preview = client.get(
+            path + "/move-preview",
+            headers=headers,
+            params={"department": str(dept_id), "parent": str(own)},
+        )
+        move["preview"] = preview.json()["preview"]
+        for body in (person, move):
+            assert (
+                client.post(
+                    path + "/records",
+                    headers={**headers, "Idempotency-Key": str(uuid4())},
+                    json=body,
+                ).status_code
+                == 403
+            )
+    with session_factory().begin() as db:
+        assert db.get(Employee, emp_id).department_id == dept_id
+        assert db.get(Department, dept_id).parent_id is None

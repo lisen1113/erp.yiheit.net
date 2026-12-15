@@ -379,6 +379,36 @@ def maintain(
     def work(tx: Session, actor: Actor) -> Success:
         lock_company(tx, actor.company_id)
         try:
+            # The company lock protects the scope read and the resulting move.
+            if payload.id and isinstance(payload, EmployeeInput):
+                previous = tx.scalar(
+                    select(Employee.department_id).where(
+                        Employee.company_id == actor.company_id, Employee.id == payload.id
+                    )
+                )
+                if previous and any(
+                    payload.department_id in visible and previous not in visible
+                    for visible in principal.departments.values()
+                ):
+                    raise ApiError(ErrorCode.FORBIDDEN)
+            if payload.id and isinstance(payload, DepartmentInput) and payload.parent_id:
+                # A plain department scope never grows through a parent change.
+                # Only an explicit subtree grant can gain the moved branch.
+                for code, visible in principal.departments.items():
+                    if (
+                        payload.parent_id in visible
+                        and payload.id not in visible
+                        and tx.scalar(
+                            select(DepartmentGrant.id).where(
+                                DepartmentGrant.company_id == actor.company_id,
+                                DepartmentGrant.user_id == actor.user_id,
+                                DepartmentGrant.department_id.in_(visible),
+                                DepartmentGrant.permission == code,
+                                DepartmentGrant.is_active.is_(True),
+                            )
+                        )
+                    ):
+                        raise ApiError(ErrorCode.FORBIDDEN)
             identifier = save(tx, actor, request, payload)
         except ValueError:
             raise FinalFailure(ErrorCode.VALIDATION_ERROR) from None
