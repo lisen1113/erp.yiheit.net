@@ -23,15 +23,66 @@ from sqlalchemy.orm import Mapped, mapped_column
 from yihe_api.db.models import AuditMixin, Base, CompanyScopeMixin, IdentityMixin
 
 
+class Department(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
+    __tablename__ = "department"
+    __table_args__ = (
+        UniqueConstraint("company_id", "code"),
+        UniqueConstraint("company_id", "id"),
+        ForeignKeyConstraint(
+            ["company_id", "parent_id"],
+            ["department.company_id", "department.id"],
+            name="fk_department_parent",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "manager_id"],
+            ["employee.company_id", "employee.id"],
+            name="fk_department_manager",
+            use_alter=True,
+        ),
+    )
+    code: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(100))
+    parent_id: Mapped[UUID | None]
+    manager_id: Mapped[UUID | None]
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=true(), index=True)
+    pending_assignment: Mapped[bool] = mapped_column(Boolean, server_default=false())
+
+
+class DepartmentGrant(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
+    __tablename__ = "department_grant"
+    __table_args__ = (
+        UniqueConstraint("company_id", "user_id", "department_id", "permission"),
+        ForeignKeyConstraint(
+            ["company_id", "user_id"], ["app_user.company_id", "app_user.id"], name="fk_dg_user"
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "department_id"],
+            ["department.company_id", "department.id"],
+            name="fk_dg_department",
+        ),
+    )
+    user_id: Mapped[UUID]
+    department_id: Mapped[UUID]
+    permission: Mapped[str] = mapped_column(String(80))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=true())
+
+
 class Employee(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
     """Minimal employee identity; extend incrementally with Alembic."""
 
     __tablename__ = "employee"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["company_id", "department_id"],
+            ["department.company_id", "department.id"],
+            name="fk_employee_department",
+        ),
         UniqueConstraint("company_id", "employee_no"),
         UniqueConstraint("company_id", "id"),
     )
 
+    department_id: Mapped[UUID]
+    is_salesperson: Mapped[bool] = mapped_column(Boolean, server_default=false(), index=True)
     employee_no: Mapped[str] = mapped_column(String(32))
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str | None] = mapped_column(String(254))

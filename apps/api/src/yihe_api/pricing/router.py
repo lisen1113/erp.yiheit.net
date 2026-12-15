@@ -377,10 +377,13 @@ def create_owner_assignment(
     def work(tx: Session, actor: Actor) -> Success:
         eligible_sku(tx, actor.company_id, payload.sku_id)
         assigned = tx.scalar(
-            select(User.id).where(
+            select(User.id)
+            .where(
                 User.id == payload.product_owner_user_id,
                 User.company_id == actor.company_id,
+                User.status == "active",
             )
+            .with_for_update()
         )
         if assigned is None:
             raise ApiError(ErrorCode.NOT_FOUND)

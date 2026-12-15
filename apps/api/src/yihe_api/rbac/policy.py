@@ -1,7 +1,7 @@
 """Common authorization, field projection, and separation of duties."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.expression import SQLColumnExpression
 
-from yihe_api.auth.models import AuthSession, User
+from yihe_api.auth.models import AuthSession, Department, DepartmentGrant, Employee, User
 from yihe_api.errors import ApiError, ErrorCode
+from yihe_api.rbac.department_tree import DepartmentNode, DepartmentTree
 from yihe_api.rbac.models import Permission, Role, RolePermission, UserRole
 
 
@@ -137,6 +138,9 @@ HIGH_PERMISSIONS = SOD_ACTIONS | {
     "product.merge.execute",
     "bank_account.key_rotation.view",
     "bank_account.key_rotation.execute",
+    "organization.manage",
+    "organization.subtree",
+    "organization.handover",
     PARTNER_FULL,
     USER_MANAGE,
     ROLE_MANAGE,
@@ -203,6 +207,9 @@ SYSTEM_ROLES = {
         {
             USER_VIEW,
             USER_MANAGE,
+            "organization.manage",
+            "organization.subtree",
+            "organization.handover",
             ROLE_VIEW,
             ROLE_MANAGE,
             PERMISSION_VIEW,
@@ -235,11 +242,14 @@ class Principal:
     grants: dict[str, set[Scope]]
     blocked: set[str]
     role_ids: set[UUID]
+    departments: dict[str, set[UUID]] = field(default_factory=dict)
 
     def require(self, code: str, *, company: bool = False) -> Scope:
         scopes = self.grants.get(code, set())
         if Scope.COMPANY in scopes:
             return Scope.COMPANY
+        if not company and self.departments.get(code):
+            return Scope.DEPARTMENT
         if not company and Scope.SELF in scopes:
             return Scope.SELF
         if code in self.blocked:
@@ -285,7 +295,55 @@ def principal_for(db: Session, user: User, session: AuthSession, now: datetime) 
             result.blocked.add(code)
             continue
         result.grants.setdefault(code, set()).add(Scope(scope.upper()))
+    codes = {
+        code
+        for code, scopes in result.grants.items()
+        if Scope.DEPARTMENT in scopes
+        and Scope.COMPANY not in scopes
+        and code
+        in {
+            "customer.view",
+            "customer.edit",
+            "customer.create",
+            "customer.disable",
+            "supplier.view",
+            "supplier.edit",
+            "supplier.create",
+            "supplier.disable",
+        }
+    }
+    if codes:
+        employee = db.get_one(Employee, user.employee_id)
+        tree = company_tree(db, user.company_id)
+        subtree = set(
+            db.scalars(
+                select(DepartmentGrant.permission).where(
+                    DepartmentGrant.company_id == user.company_id,
+                    DepartmentGrant.user_id == user.id,
+                    DepartmentGrant.department_id == employee.department_id,
+                    DepartmentGrant.is_active.is_(True),
+                )
+            )
+        )
+        for code in codes:
+            try:
+                result.departments[code] = tree.visible_departments(
+                    employee.department_id, include_descendants=code in subtree
+                )
+            except ValueError:
+                raise ApiError(ErrorCode.DATA_SCOPE_UNAVAILABLE) from None
     return result
+
+
+def company_tree(db: Session, company_id: UUID) -> DepartmentTree:
+    rows = db.scalars(select(Department).where(Department.company_id == company_id))
+    return DepartmentTree(
+        company_id,
+        (
+            DepartmentNode(d.id, d.company_id, d.parent_id, d.is_active, d.pending_assignment)
+            for d in rows
+        ),
+    )
 
 
 def scope_filters(
@@ -300,6 +358,18 @@ def scope_filters(
     company_filter = company == principal.user.company_id
     if scope == Scope.COMPANY:
         return (company_filter,)
+    if scope == Scope.DEPARTMENT:
+        if owner_employee is None:
+            raise ApiError(ErrorCode.DATA_SCOPE_UNAVAILABLE)
+        employees = (
+            select(Employee.id)
+            .where(
+                Employee.company_id == principal.user.company_id,
+                Employee.department_id.in_(principal.departments[permission]),
+            )
+            .correlate(None)
+        )
+        return (company_filter, owner_employee.in_(employees))
     conditions = []
     if owner_user is not None:
         conditions.append(owner_user == principal.user.id)

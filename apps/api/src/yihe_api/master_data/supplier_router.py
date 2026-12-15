@@ -147,6 +147,8 @@ def buyers(
 ) -> list[BuyerOption]:
     scope = principal.require("supplier.view")
     stmt = select(E).where(E.company_id == principal.user.company_id, E.is_active.is_(True))
+    if scope == Scope.DEPARTMENT:
+        stmt = stmt.where(E.department_id.in_(principal.departments["supplier.view"]))
     if scope == Scope.SELF:
         stmt = stmt.where(E.id == principal.user.employee_id)
     if q:
@@ -195,6 +197,14 @@ def get_supplier(
 
 def validate_buyer(db: Session, principal: Principal, permission: str, id: UUID) -> None:
     scope = principal.require(f"supplier.{permission}")
+    if scope == Scope.DEPARTMENT and not db.scalar(
+        select(E.id).where(
+            E.id == id,
+            E.company_id == principal.user.company_id,
+            E.department_id.in_(principal.departments[f"supplier.{permission}"]),
+        )
+    ):
+        raise ApiError(ErrorCode.FORBIDDEN)
     if scope == Scope.SELF and id != principal.user.employee_id:
         raise ApiError(ErrorCode.FORBIDDEN)
     if (

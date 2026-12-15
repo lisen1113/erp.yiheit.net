@@ -281,6 +281,10 @@ def patch_user(id: UUID, payload: UserPatch, request: Request, db: DB) -> UserVi
     user = target_user(db, principal, id)
     version_matches(user.version_no, payload.version_no)
     if payload.status == "active" and user.status != "active":
+        if not db.scalar(
+            select(Employee.is_active).where(Employee.id == user.employee_id).with_for_update()
+        ):
+            raise ApiError(ErrorCode.FORBIDDEN)
         active_grants = list(
             db.scalars(
                 select(Permission)

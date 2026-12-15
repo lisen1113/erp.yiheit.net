@@ -45,7 +45,19 @@ def auth_env(monkeypatch):
 
 def create_user(db, company_id, *, username=None, verified=False):
     actor = uuid4()
+    from yihe_api.auth.models import Department
+
+    department = Department(
+        company_id=company_id,
+        code=uuid4().hex,
+        name="Synthetic",
+        created_by=actor,
+        updated_by=actor,
+    )
+    db.add(department)
+    db.flush()
     employee = Employee(
+        department_id=department.id,
         company_id=company_id,
         employee_no=uuid4().hex,
         name="Synthetic",
@@ -272,6 +284,8 @@ def test_bootstrap_mfa_repeated_bootstrap_and_no_self_escalation(auth_env):
     args = dict(
         company_code=code,
         company_name="Synthetic",
+        department_code="ADMIN",
+        department_name="Administration",
         employee_no="FIRST",
         employee_name="Operator",
         username=username,
@@ -415,3 +429,57 @@ def test_bootstrap_mfa_repeated_bootstrap_and_no_self_escalation(auth_env):
         with pytest.raises(IntegrityError), session_factory().begin() as db:
             db.add(Permission(code=USER_VIEW, module="system", action="view", description="Dup"))
             db.flush()
+
+
+def test_organization_lifecycle_and_immediate_session_revocation(auth_env):
+    with session_factory().begin() as db:
+        company = create_company(db)
+        admin, _, headers = create_user(db, company, verified=True)
+        grant(db, admin, "organization.manage", "company")
+        worker, session_id, worker_headers = create_user(db, company, verified=True)
+        person = db.get(Employee, worker.employee_id)
+        identifier = str(person.id)
+        employee_no = person.employee_no
+        original = str(person.department_id)
+        foreign, _, _ = create_user(db, create_company(db))
+        other = str(db.get(Employee, foreign.employee_id).department_id)
+    path = BASE + "/organization/records"
+    with TestClient(app, base_url=ORIGIN) as client:
+
+        def submit(body, key=None):
+            return client.post(
+                path, headers={**headers, "Idempotency-Key": key or str(uuid4())}, json=body
+            )
+
+        assert client.get(path, headers=worker_headers).status_code == 403
+        key = str(uuid4())
+        department = {"code": "D-01", "name": "Synthetic department"}
+        result = submit(department, key)
+        assert result.status_code == 200, result.text
+        assert submit(department, key).json() == result.json()
+        assert submit(department).status_code == 409
+        target = result.json()["resource_id"]
+        data = {
+            "id": identifier,
+            "employee_no": employee_no,
+            "name": "Synthetic",
+            "department_id": other,
+            "version_no": 1,
+        }
+        assert submit(data).status_code == 422
+        data["department_id"] = target
+        assert submit(data).status_code == 200
+        assert submit(data).status_code == 409
+        assert (
+            submit({**department, "id": target, "version_no": 1, "is_active": False}).status_code
+            == 409
+        )
+        assert submit({**data, "version_no": 2, "is_active": False}).status_code == 200
+        assert client.get(BASE + "/auth/me/permissions", headers=worker_headers).status_code == 401
+        with session_factory().begin() as db:
+            assert db.get(AuthSession, session_id).revoked_at is not None
+            assert (
+                db.scalar(select(Employee).where(Employee.employee_no == employee_no)).is_active
+                is False
+            )
+            assert original != target
