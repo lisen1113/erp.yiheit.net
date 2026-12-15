@@ -331,7 +331,8 @@ def principal_for(db: Session, user: User, session: AuthSession, now: datetime) 
                     employee.department_id, include_descendants=code in subtree
                 )
             except ValueError:
-                raise ApiError(ErrorCode.DATA_SCOPE_UNAVAILABLE) from None
+                # An unresolved department must never grant this action.
+                continue
     return result
 
 

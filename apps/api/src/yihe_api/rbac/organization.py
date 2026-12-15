@@ -363,7 +363,7 @@ def maintain(
         "save",
         "organization",
         PATH + "/records",
-        payload.model_dump(),
+        payload.model_dump(mode="json"),
         work,
         payload.id,
     )
@@ -385,7 +385,9 @@ def records(db: DB, principal: Current) -> dict[str, list[dict[str, object]]]:
 
 
 @router.get("/handover", operation_id="listPendingOrganizationTransfers")
-def pending_transfers(db: DB, principal: Current) -> list[dict[str, object]]:
+def pending_transfers(
+    db: DB, principal: Current, employee: UUID | None = None
+) -> list[dict[str, object]]:
     principal.require(HANDOVER, company=True)
     result: list[dict[str, object]] = []
     for kind, table, owner in (
@@ -398,7 +400,12 @@ def pending_transfers(db: DB, principal: Current) -> list[dict[str, object]]:
         rows = db.execute(
             select(table.id, table.version_no, owner)
             .join(Employee, Employee.id == owner)
-            .where(*criteria, table.is_deleted.is_(False), Employee.is_active.is_(False))
+            .where(
+                *criteria,
+                table.is_deleted.is_(False),
+                Employee.company_id == principal.user.company_id,
+                Employee.id == employee if employee else Employee.is_active.is_(False),
+            )
         )
         result.extend(
             {"kind": kind, "id": identifier, "version_no": version, "employee_id": person}
@@ -490,7 +497,7 @@ def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> R
         "transfer",
         "organization",
         PATH + "/handover",
-        payload.model_dump(),
+        payload.model_dump(mode="json"),
         work,
         payload.id,
     )
@@ -552,6 +559,7 @@ def import_records(
         raise ApiError(ErrorCode.VALIDATION_ERROR) from None
 
     def work(tx: Session, actor: Actor) -> Success:
+        lock_company(tx, actor.company_id)
         departments = {
             d.code: d.id
             for d in tx.scalars(select(Department).where(Department.company_id == actor.company_id))

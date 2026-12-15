@@ -54,3 +54,15 @@ def test_invalid_department_paths_do_not_grant_access():
     )
     with pytest.raises(ValueError, match="DEPARTMENT_CYCLE"):
         tree.require_assignable(first)
+
+
+def test_historical_department_checks_current_access_without_backfill():
+    from uuid import uuid4
+
+    from yihe_api.rbac.department_tree import historical_department
+
+    old, new = uuid4(), uuid4()
+    with pytest.raises(PermissionError):
+        historical_department(old, {new})
+    assert historical_department(old, {old, new}) == old
+    assert historical_department(None, {new}) is None

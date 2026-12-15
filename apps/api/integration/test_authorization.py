@@ -431,7 +431,8 @@ def test_bootstrap_mfa_repeated_bootstrap_and_no_self_escalation(auth_env):
             db.flush()
 
 
-def test_organization_lifecycle_and_immediate_session_revocation(auth_env):
+def test_organization_lifecycle_and_immediate_session_revocation(auth_env, monkeypatch):
+    monkeypatch.setenv("ERP_AUDIT_IDENTIFIER_KEY", token_urlsafe(48))
     with session_factory().begin() as db:
         company = create_company(db)
         admin, _, headers = create_user(db, company, verified=True)
@@ -468,7 +469,8 @@ def test_organization_lifecycle_and_immediate_session_revocation(auth_env):
         }
         assert submit(data).status_code == 422
         data["department_id"] = target
-        assert submit(data).status_code == 200
+        updated = submit(data)
+        assert updated.status_code == 200, updated.text
         assert submit(data).status_code == 409
         assert (
             submit({**department, "id": target, "version_no": 1, "is_active": False}).status_code
@@ -483,3 +485,99 @@ def test_organization_lifecycle_and_immediate_session_revocation(auth_env):
                 is False
             )
             assert original != target
+
+
+def test_organization_atomic_import_and_move_preview(auth_env, monkeypatch):
+    from base64 import b64encode
+
+    monkeypatch.setenv("ERP_AUDIT_IDENTIFIER_KEY", token_urlsafe(48))
+    with session_factory().begin() as db:
+        company = create_company(db)
+        admin, _, headers = create_user(db, company, verified=True)
+        grant(db, admin, "organization.manage", "company")
+    path = BASE + "/organization"
+    with TestClient(app, base_url=ORIGIN) as client:
+
+        def submit(route, body):
+            return client.post(
+                path + route, headers={**headers, "Idempotency-Key": str(uuid4())}, json=body
+            )
+
+        def load(rows):
+            content = b64encode(("code,name,parent_code\n" + rows).encode()).decode()
+            return submit("/import", {"kind": "department", "format": "csv", "content": content})
+
+        def records():
+            return {
+                d["code"]: d["id"]
+                for d in client.get(path + "/records", headers=headers).json()["department"]
+            }
+
+        assert load("AA,Alpha,\nBB,Beta,MISSING").status_code == 422
+        assert "AA" not in records()
+        assert load("AA,Alpha,\nBB,Beta,AA").status_code == 200
+        ids = records()
+        body = {"code": "BB", "name": "Beta", "id": ids["BB"], "version_no": 1}
+        assert submit("/records", body).status_code == 409
+        receipt = client.get(
+            path + "/move-preview", params={"department": ids["BB"]}, headers=headers
+        ).json()
+        assert receipt["departments"] == 1
+        assert submit("/records", {**body, "preview": receipt["preview"]}).status_code == 200
+
+
+def test_subtree_grant_is_explicit_scoped_and_revocable(auth_env):
+    from yihe_api.auth.models import Department
+    from yihe_api.rbac.policy import principal_for
+
+    with session_factory().begin() as db:
+        company = create_company(db)
+        admin, _, headers = create_user(db, company, verified=True)
+        grant(db, admin, "organization.subtree", "company")
+        grant(db, admin, "system.role.manage", "company")
+        user, sid, _ = create_user(db, company, verified=True)
+        uid = user.id
+        grant(db, user, "customer.view", "department")
+        grant(db, user, "supplier.view", "department")
+        dept = db.get(Employee, user.employee_id).department_id
+        child = Department(
+            company_id=company,
+            code="CHILD",
+            name="Synthetic",
+            parent_id=dept,
+            created_by=admin.id,
+            updated_by=admin.id,
+        )
+        db.add(child)
+        db.flush()
+        child_id = child.id
+
+    def scope():
+        with session_factory().begin() as db:
+            return principal_for(
+                db, db.get(User, uid), db.get(AuthSession, sid), now_utc()
+            ).departments
+
+    assert scope()["customer.view"] == {dept}
+    with TestClient(app, base_url=ORIGIN) as client:
+
+        def submit(body):
+            return client.post(
+                BASE + "/organization/records",
+                headers={**headers, "Idempotency-Key": str(uuid4())},
+                json=body,
+            )
+
+        body = {"permission": "customer.view", "department_id": str(dept), "user_id": str(uid)}
+        assert submit({**body, "department_id": str(child_id)}).status_code == 403
+        result = submit(body)
+        assert result.status_code == 200, result.text
+        assert scope()["customer.view"] == {dept, child_id}
+        assert scope()["supplier.view"] == {dept}
+        assert (
+            submit(
+                {**body, "id": result.json()["resource_id"], "version_no": 1, "is_active": False}
+            ).status_code
+            == 200
+        )
+        assert scope()["customer.view"] == {dept}

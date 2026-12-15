@@ -39,11 +39,14 @@ from yihe_api.warehouses.models import Warehouse
 
 
 def snapshot():
+    from yihe_api.auth.models import Department
+
     with session_factory()() as db:
         records = {
             model.__tablename__: tuple(db.scalars(select(model.id).order_by(model.id)))
             for model in (
                 Company,
+                Department,
                 Employee,
                 User,
                 Role,
@@ -110,6 +113,7 @@ def test_dev_seed_repeat_reset_repeat_and_remote_isolation(monkeypatch, capsys):
         "product_unit": 1,
         "product_spu": 14,
         "product_sku": 14,
+        "department": 2,
         "employee": 9,
         "app_user": 9,
         "role": 8,

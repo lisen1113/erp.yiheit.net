@@ -22421,6 +22421,25 @@
         ],
         "summary": "Pending Transfers",
         "operationId": "listPendingOrganizationTransfers",
+        "parameters": [
+          {
+            "name": "employee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Employee"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",

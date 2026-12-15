@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor
-from yihe_api.auth.models import User
+from yihe_api.auth.models import Department, Employee, User
 from yihe_api.auth.router import DB
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Success
@@ -382,6 +382,16 @@ def create_owner_assignment(
                 User.id == payload.product_owner_user_id,
                 User.company_id == actor.company_id,
                 User.status == "active",
+                User.employee_id.in_(
+                    select(Employee.id)
+                    .join(Department, Department.id == Employee.department_id)
+                    .where(
+                        Employee.is_active.is_(True),
+                        Employee.company_id == actor.company_id,
+                        Department.is_active.is_(True),
+                        Department.pending_assignment.is_(False),
+                    )
+                ),
             )
             .with_for_update()
         )

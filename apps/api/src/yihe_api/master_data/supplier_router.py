@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from yihe_api.audit.service import Actor, Category, audit_change
-from yihe_api.auth.models import Employee
+from yihe_api.auth.models import Department, Employee
 from yihe_api.auth.router import DB
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Operation, Success
@@ -146,7 +146,17 @@ def buyers(
     q: Annotated[str, Query(max_length=100)] = "",
 ) -> list[BuyerOption]:
     scope = principal.require("supplier.view")
-    stmt = select(E).where(E.company_id == principal.user.company_id, E.is_active.is_(True))
+    stmt = select(E).where(
+        E.company_id == principal.user.company_id,
+        E.is_active.is_(True),
+        E.department_id.in_(
+            select(Department.id).where(
+                Department.company_id == principal.user.company_id,
+                Department.is_active.is_(True),
+                Department.pending_assignment.is_(False),
+            )
+        ),
+    )
     if scope == Scope.DEPARTMENT:
         stmt = stmt.where(E.department_id.in_(principal.departments["supplier.view"]))
     if scope == Scope.SELF:
@@ -210,7 +220,18 @@ def validate_buyer(db: Session, principal: Principal, permission: str, id: UUID)
     if (
         db.scalar(
             select(E.id)
-            .where(E.id == id, E.company_id == principal.user.company_id, E.is_active.is_(True))
+            .where(
+                E.id == id,
+                E.company_id == principal.user.company_id,
+                E.is_active.is_(True),
+                E.department_id.in_(
+                    select(Department.id).where(
+                        Department.company_id == principal.user.company_id,
+                        Department.is_active.is_(True),
+                        Department.pending_assignment.is_(False),
+                    )
+                ),
+            )
             .with_for_update(read=True)
         )
         is None

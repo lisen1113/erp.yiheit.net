@@ -300,6 +300,7 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
         "customer_profile": len(CUSTOMERS),
         "business_partner": len(PARTNERS),
         "company": 1,
+        "department": 2,
         "employee": len(PEOPLE),
         "app_user": len(PEOPLE),
         "role": len(roles),

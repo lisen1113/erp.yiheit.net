@@ -63,3 +63,10 @@ class DepartmentTree:
             if current == department_id:
                 raise ValueError("DEPARTMENT_CYCLE")
             current = self.nodes[current].parent_id
+
+
+def historical_department(original: UUID | None, visible: set[UUID]) -> UUID | None:
+    """Only call after company and action checks. None means unverified provenance."""
+    if original is not None and original not in visible:
+        raise PermissionError("DEPARTMENT_ACCESS_DENIED")
+    return original

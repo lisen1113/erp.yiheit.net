@@ -18815,7 +18815,9 @@ export interface operations {
     };
     listPendingOrganizationTransfers: {
         parameters: {
-            query?: never;
+            query?: {
+                employee?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
