@@ -251,3 +251,36 @@ def test_customer_number_concurrent_and_rollback(users):
     assert client.get(PATH, headers=admin).json()["items"][0]["customer_no"] == "RACE"
     partners = client.get(PARTNERS, headers=admin).json()
     assert partners["total"] == 1, "Losing compound create must roll back its business partner"
+
+
+def test_scoped_handover_previews_and_reassigns_current_customer(users):
+    client, identities, company = users
+    original, headers = identities["admin"]
+    customer = create(client, headers, payload(original))
+    with session_factory().begin() as db:
+        manager, _, auth = create_user(db, company, verified=True)
+        grant(db, manager, "organization.handover", "company")
+        grant(db, manager, "customer.edit", "company")
+    route = "/api/v1/organization/handover"
+    assert client.get(route, headers=headers).status_code == 403
+    directory = client.get("/api/v1/organization/records", headers=auth).json()
+    assert directory["employee"] and all(
+        "mobile" not in person and "email" not in person for person in directory["employee"]
+    )
+    items = client.get(route, headers=auth, params={"employee": original}).json()
+    assert len(items) == 1 and items[0]["id"] == customer
+    transfer = {**items[0], "reason": "Synthetic transfer", "employee_id": identities["foreign"][0]}
+    assert write(client, auth, "POST", route, transfer).status_code == 422
+    transfer["employee_id"] = identities["finance"][0]
+    key = str(uuid4())
+    result = write(client, auth, "POST", route, transfer, key)
+    assert result.status_code == 200, result.text
+    assert (
+        write(client, auth, "POST", route, transfer, key).headers["Idempotency-Replayed"] == "true"
+    )
+    assert write(client, auth, "POST", route, transfer).status_code == 409
+    assert client.get(route, headers=auth, params={"employee": original}).json() == []
+    assert (
+        client.get(PATH + "/" + customer, headers=headers).json()["salesperson_id"]
+        == transfer["employee_id"]
+    )

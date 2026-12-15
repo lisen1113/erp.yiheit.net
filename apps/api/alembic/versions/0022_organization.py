@@ -61,6 +61,21 @@ def upgrade() -> None:
         FROM unnest(ARRAY['manage','subtree','handover']) AS actions(action)
         ON CONFLICT(code) DO NOTHING""")
 
+    # Same system-template provenance as 0017. Do not elevate custom or
+    # restricted administrators, even if the role name matches.
+    op.execute("""INSERT INTO role_permission (role_id, permission_id, granted_by)
+        SELECT r.id, p.id, r.created_by
+        FROM role r JOIN app_user creator ON creator.id=r.created_by
+            AND creator.company_id=r.company_id
+        CROSS JOIN permission p
+        WHERE r.is_system AND r.code='SYSTEM_ADMIN' AND NOT r.is_deleted
+          AND r.is_active AND r.requires_mfa AND r.data_scope='company'
+          AND p.code IN ('organization.manage','organization.subtree','organization.handover')
+          AND (SELECT count(*) FROM role_permission rp JOIN permission existing
+               ON existing.id=rp.permission_id WHERE rp.role_id=r.id AND existing.is_active
+               AND existing.code IN ('system.user.manage','system.role.manage'))=2
+        ON CONFLICT DO NOTHING""")
+
 
 def downgrade() -> None:
     op.execute("""DO $$ BEGIN

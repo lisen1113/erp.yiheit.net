@@ -26,7 +26,7 @@ it("lists pending departments without offering an edit action", async () => {
     });
     if(path.endsWith("/organization/records")) return Response.json({
       department:[{id:"pending",code:"UNASSIGNED",name:"待分配部门",pending_assignment:true,is_active:true}],
-      employee:[],department_grant:[]
+      employee:[],department_grant:[],capabilities:[{manage:true,subtree:false,handover:false}]
     });
     throw new Error(path);
   });

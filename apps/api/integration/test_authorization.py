@@ -438,6 +438,8 @@ def test_organization_lifecycle_and_immediate_session_revocation(auth_env, monke
         admin, _, headers = create_user(db, company, verified=True)
         grant(db, admin, "organization.manage", "company")
         worker, session_id, worker_headers = create_user(db, company, verified=True)
+        grant(db, worker, "customer.view", "department")
+        worker_id = worker.id
         person = db.get(Employee, worker.employee_id)
         identifier = str(person.id)
         employee_no = person.employee_no
@@ -485,6 +487,10 @@ def test_organization_lifecycle_and_immediate_session_revocation(auth_env, monke
                 is False
             )
             assert original != target
+            assert (
+                db.scalar(select(UserRole.revoked_at).where(UserRole.user_id == worker_id))
+                is not None
+            )
 
 
 def test_organization_atomic_import_and_move_preview(auth_env, monkeypatch):

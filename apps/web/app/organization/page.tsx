@@ -12,7 +12,7 @@ type Kind = keyof typeof labels;
 type Row = {id:string; version_no:number; name:string; kind:string; employee_id:string;
   department_id:string; parent_id?:string; pending_assignment?:boolean; is_active:boolean;
   employee_no?:string; code?:string; user_id?:string; permission?:string};
-type Records = Record<Exclude<Kind,"handover">,Row[]>;
+type Records = Record<Exclude<Kind,"handover">,Row[]> & {capabilities:{manage:boolean;subtree:boolean;handover:boolean}[]};
 type Impact = {preview:string; departments:number; employees:number; gained_grants:string[]; lost_grants:string[]};
 const rules = [{required:true,message:"请填写此项"}];
 
@@ -34,7 +34,13 @@ export default function Organization(){
     try{await action()}catch(e){setError(e instanceof Error?e.message:"操作失败")}finally{setBusy(false)}
   }
   async function refresh(){
-    setData((await apiRequest<Records>("/api/v1/organization/records",{headers:headers()})).data);
+    const result=(await apiRequest<Records>("/api/v1/organization/records",{headers:headers()})).data;
+    const access=result.capabilities[0];
+    if(!access.manage && (kind==="department"||kind==="employee")){
+      setKind(access.subtree?"department_grant":"handover");
+      if(!access.subtree) await pending();
+    }
+    setData(result);
   }
   async function login(v:{username:string;password:string;otp:string}){
     if(challenge){
@@ -97,7 +103,7 @@ export default function Organization(){
     {!data?<Form onFinish={v=>run(()=>login(v))}>{challenge?<>{uri&&<code>{uri}</code>}<Form.Item name="otp" label="动态验证码" rules={rules}><Input/></Form.Item></>:<>
       <Form.Item name="username" label="用户名" rules={rules}><Input/></Form.Item><Form.Item name="password" label="密码" rules={rules}><Input.Password/></Form.Item></>}
       <Button htmlType="submit" loading={busy}>登录</Button></Form>:<>
-      <Tabs activeKey={kind} items={Object.entries(labels).map(([key,label])=>({key,label}))} onChange={k=>{edit();setKind(k as Kind);setItems([]);if(k==="handover")void run(()=>pending())}}/>
+      <Tabs activeKey={kind} items={Object.entries(labels).filter(([key])=>key==="department_grant"?data.capabilities[0].subtree:key==="handover"?data.capabilities[0].handover:data.capabilities[0].manage).map(([key,label])=>({key,label}))} onChange={k=>{edit();setKind(k as Kind);setItems([]);if(k==="handover")void run(()=>pending())}}/>
       {(kind==="department"||kind==="employee")&&<Space>
         {["csv","xlsx"].map(f=><Button key={f} onClick={()=>run(()=>download(f))}>{f.toUpperCase()} 模板</Button>)}
         <label>批量新增 <input type="file" disabled={busy} accept=".csv,.xlsx" onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void run(()=>upload(file))}}/></label>

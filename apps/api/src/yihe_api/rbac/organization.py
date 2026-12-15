@@ -27,7 +27,8 @@ from yihe_api.master_data.router import Idempotency
 from yihe_api.master_data.supplier_models import SupplierProfile
 from yihe_api.pricing.models import ProductOwnerAssignment
 from yihe_api.products.router import audit, execute
-from yihe_api.rbac.policy import ROLE_MANAGE, company_tree, scope_filters
+from yihe_api.rbac.models import UserRole
+from yihe_api.rbac.policy import ROLE_MANAGE, Scope, company_tree, scope_filters
 from yihe_api.rbac.router import Current, locked_principal
 
 router = APIRouter(prefix="/organization", tags=["organization"])
@@ -109,11 +110,33 @@ def revoke(db: Session, person: Employee, actor: Actor, request: Request) -> Non
     if not user:
         return
     if user.id == actor.user_id:
-        raise FinalFailure(ErrorCode.FORBIDDEN)
+        raise ApiError(ErrorCode.FORBIDDEN)
     user.status = "disabled"
     user.version_no += 1
     user.updated_by = actor.user_id
-    revoke_all(db, user, datetime.now(UTC))
+    now = datetime.now(UTC)
+    revoke_all(db, user, now)
+    for membership in db.scalars(
+        select(UserRole)
+        .where(
+            UserRole.company_id == actor.company_id,
+            UserRole.user_id == user.id,
+            UserRole.revoked_at.is_(None),
+        )
+        .with_for_update()
+    ):
+        membership.revoked_at = now
+        membership.revoked_by = actor.user_id
+        membership.version_no += 1
+        audit(
+            db,
+            request,
+            actor,
+            "user_role",
+            membership.id,
+            "revoked",
+            metadata={"role_id": membership.role_id},
+        )
     for assignment in db.scalars(
         select(ProductOwnerAssignment)
         .where(
@@ -203,7 +226,9 @@ def save(
             select(Department).where(Department.company_id == company, Department.id == data.id)
         )
         if existing and existing.pending_assignment:
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
+        if existing and not existing.is_active and data.parent_id != existing.parent_id:
+            raise FinalFailure(ErrorCode.CONFLICT)
         if existing and existing.is_active:
             tree.validate_move(existing.id, data.parent_id)
             if existing.parent_id != data.parent_id:
@@ -244,7 +269,7 @@ def save(
             and existing.id == actor.employee_id
             and (not data.is_active or data.department_id != existing.department_id)
         ):
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
         if existing and existing.is_active and not data.is_active:
             revoke(db, existing, actor, request)
             for dept in db.scalars(
@@ -271,11 +296,15 @@ def save(
                 grant.version_no += 1
                 grant.updated_by = actor.user_id
                 audit(db, request, actor, "department_grant", grant.id, "revoked")
-        values["employee_no"] = data.employee_no.upper()
+        values["employee_no"] = (
+            data.employee_no
+            if existing and existing.employee_no == data.employee_no
+            else data.employee_no.upper()
+        )
         row = existing or Employee()
     else:
         if data.user_id == actor.user_id:
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
         target = db.scalar(
             select(User).where(
                 User.id == data.user_id, User.company_id == company, User.status == "active"
@@ -285,7 +314,7 @@ def save(
             not target
             or eligible(db, company, target.employee_id).department_id != data.department_id
         ):
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
         existing = db.scalar(
             select(DepartmentGrant).where(
                 DepartmentGrant.company_id == company, DepartmentGrant.id == data.id
@@ -299,7 +328,7 @@ def save(
             raise FinalFailure(ErrorCode.CONFLICT)
         row = existing or DepartmentGrant()
     if data.id and not existing:
-        raise FinalFailure(ErrorCode.NOT_FOUND)
+        raise ApiError(ErrorCode.NOT_FOUND)
     if data.version_no != (existing.version_no if existing else 0):
         raise FinalFailure(ErrorCode.VERSION_CONFLICT)
     if not existing:
@@ -311,7 +340,7 @@ def save(
     row.updated_by = actor.user_id
     row.version_no = data.version_no + 1
     db.flush()
-    metadata: dict[str, object] = {}
+    metadata: dict[str, object] = {"is_active": row.is_active}
     if isinstance(row, Employee):
         metadata["related_id"] = row.department_id
     elif isinstance(row, Department) and row.parent_id:
@@ -370,16 +399,51 @@ def maintain(
 
 
 @router.get("/records", operation_id="listOrganizationRecords")
-def records(db: DB, principal: Current) -> dict[str, list[dict[str, object]]]:
-    principal.require(MANAGE, company=True)
+def records(db: DB, principal: Current, response: Response) -> dict[str, list[dict[str, object]]]:
+    manage = Scope.COMPANY in principal.grants.get(MANAGE, set())
+    subtree = all(
+        Scope.COMPANY in principal.grants.get(code, set()) for code in (SUBTREE, ROLE_MANAGE)
+    )
+    handover = Scope.COMPANY in principal.grants.get(HANDOVER, set())
+    if not (manage or subtree or handover):
+        principal.require(MANAGE, company=True)
+    response.headers["Cache-Control"] = "private, no-store"
     company = principal.user.company_id
     result: dict[str, list[dict[str, object]]] = {}
+    result["capabilities"] = [{"manage": manage, "subtree": subtree, "handover": handover}]
     for table in (Employee, Department, DepartmentGrant):
+        if (table is DepartmentGrant and not subtree) or (
+            table is Department and not (manage or subtree)
+        ):
+            result[table.__tablename__] = []
+            continue
+        query = select(table.__table__).where(table.company_id == company)
+        if table is Employee and not manage:
+            query = select(
+                Employee.id,
+                Employee.name,
+                Employee.employee_no,
+                Employee.department_id,
+                Employee.is_active,
+            ).where(Employee.company_id == company)
+            if not subtree:
+                from sqlalchemy import and_, or_
+
+                limits = [
+                    and_(
+                        *scope_filters(
+                            principal, code, Employee.company_id, owner_employee=Employee.id
+                        )
+                    )
+                    for code in ("customer.edit", "supplier.edit")
+                    if principal.grants.get(code)
+                ]
+                if not limits:
+                    result["employee"] = []
+                    continue
+                query = query.where(or_(*limits))
         result[table.__tablename__] = [
-            dict(row)
-            for row in db.execute(
-                select(table.__table__).where(table.company_id == company)
-            ).mappings()
+            dict(row) for row in db.execute(query.order_by(table.id)).mappings()
         ]
     return result
 
@@ -426,14 +490,14 @@ def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> R
         except ValueError:
             raise FinalFailure(ErrorCode.VALIDATION_ERROR) from None
         if target.id == actor.employee_id or not payload.reason.strip():
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
         if not tx.scalar(
             select(Employee.id).where(
                 Employee.id == target.id,
                 *scope_filters(principal, code, Employee.company_id, owner_employee=Employee.id),
             )
         ):
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
         profile: CustomerProfile | SupplierProfile | None
         if payload.kind == "customer":
             profile = tx.scalar(
@@ -466,7 +530,7 @@ def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> R
                 .with_for_update()
             )
         if profile is None:
-            raise FinalFailure(ErrorCode.NOT_FOUND)
+            raise ApiError(ErrorCode.NOT_FOUND)
         if profile.version_no != payload.version_no:
             raise FinalFailure(ErrorCode.VERSION_CONFLICT)
         if isinstance(profile, CustomerProfile):
