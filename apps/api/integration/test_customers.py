@@ -269,7 +269,11 @@ def test_scoped_handover_previews_and_reassigns_current_customer(users):
     )
     items = client.get(route, headers=auth, params={"employee": original}).json()
     assert len(items) == 1 and items[0]["id"] == customer
-    transfer = {**items[0], "reason": "Synthetic transfer", "employee_id": identities["foreign"][0]}
+    transfer = {
+        **items[0],
+        "reason": "合成测试 负责人调岗",
+        "employee_id": identities["foreign"][0],
+    }
     assert write(client, auth, "POST", route, transfer).status_code == 422
     transfer["employee_id"] = identities["finance"][0]
     key = str(uuid4())
@@ -284,3 +288,13 @@ def test_scoped_handover_previews_and_reassigns_current_customer(users):
         client.get(PATH + "/" + customer, headers=headers).json()["salesperson_id"]
         == transfer["employee_id"]
     )
+    with session_factory().begin() as db:
+        event = db.scalars(
+            select(AuditLog).where(
+                AuditLog.entity_id == UUID(customer), AuditLog.action == "customer.transferred"
+            )
+        ).one()
+        assert event.reason == "RESPONSIBILITY_HANDOVER"
+        assert event.details["handover_reason"] == transfer["reason"]
+        assert event.details["employee_id"] == original
+        assert event.details["related_id"] == transfer["employee_id"]

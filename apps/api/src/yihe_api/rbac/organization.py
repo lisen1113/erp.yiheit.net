@@ -489,7 +489,9 @@ def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> R
             target = eligible(tx, actor.company_id, payload.employee_id)
         except ValueError:
             raise FinalFailure(ErrorCode.VALIDATION_ERROR) from None
-        if target.id == actor.employee_id or not payload.reason.strip():
+        if not payload.reason.strip() or not payload.reason.strip().isprintable():
+            raise FinalFailure(ErrorCode.VALIDATION_ERROR)
+        if target.id == actor.employee_id:
             raise ApiError(ErrorCode.FORBIDDEN)
         if not tx.scalar(
             select(Employee.id).where(
@@ -550,8 +552,12 @@ def transfer(payload: Transfer, db: DB, request: Request, key: Idempotency) -> R
             payload.kind,
             profile.id,
             "transferred",
-            metadata={"employee_id": old, "related_id": target.id},
-            reason=payload.reason.strip(),
+            metadata={
+                "employee_id": old,
+                "related_id": target.id,
+                "handover_reason": payload.reason.strip(),
+            },
+            reason="RESPONSIBILITY_HANDOVER",
         )
         return Success(payload.kind, profile.id)
 
