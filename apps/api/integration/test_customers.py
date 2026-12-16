@@ -251,3 +251,90 @@ def test_customer_number_concurrent_and_rollback(users):
     assert client.get(PATH, headers=admin).json()["items"][0]["customer_no"] == "RACE"
     partners = client.get(PARTNERS, headers=admin).json()
     assert partners["total"] == 1, "Losing compound create must roll back its business partner"
+
+
+def test_scoped_handover_previews_and_reassigns_current_customer(users):
+    client, identities, company = users
+    original, headers = identities["admin"]
+    customer = create(client, headers, payload(original))
+    with session_factory().begin() as db:
+        manager, _, auth = create_user(db, company, verified=True)
+        grant(db, manager, "organization.handover", "company")
+        grant(db, manager, "customer.edit", "company")
+    route = "/api/v1/organization/handover"
+    assert client.get(route, headers=headers).status_code == 403
+    directory = client.get("/api/v1/organization/records", headers=auth).json()
+    assert directory["employee"] and all(
+        "mobile" not in person and "email" not in person for person in directory["employee"]
+    )
+    items = client.get(route, headers=auth, params={"employee": original}).json()
+    assert len(items) == 1 and items[0]["id"] == customer
+    transfer = {
+        **items[0],
+        "reason": "合成测试 负责人调岗",
+        "employee_id": identities["foreign"][0],
+    }
+    assert write(client, auth, "POST", route, transfer).status_code == 422
+    transfer["employee_id"] = identities["finance"][0]
+    key = str(uuid4())
+    result = write(client, auth, "POST", route, transfer, key)
+    assert result.status_code == 200, result.text
+    assert (
+        write(client, auth, "POST", route, transfer, key).headers["Idempotency-Replayed"] == "true"
+    )
+    assert write(client, auth, "POST", route, transfer).status_code == 409
+    assert client.get(route, headers=auth, params={"employee": original}).json() == []
+    assert (
+        client.get(PATH + "/" + customer, headers=headers).json()["salesperson_id"]
+        == transfer["employee_id"]
+    )
+    with session_factory().begin() as db:
+        event = db.scalars(
+            select(AuditLog).where(
+                AuditLog.entity_id == UUID(customer), AuditLog.action == "customer.transferred"
+            )
+        ).one()
+        assert event.reason == "RESPONSIBILITY_HANDOVER"
+        assert event.details["handover_reason"] == transfer["reason"]
+        assert event.details["employee_id"] == original
+        assert event.details["related_id"] == transfer["employee_id"]
+
+
+def test_concurrent_handover_has_one_winner_and_one_audit(users):
+    client, identities, company = users
+    original, headers = identities["admin"]
+    customer = create(client, headers, payload(original))
+    with session_factory().begin() as db:
+        manager, _, auth = create_user(db, company, verified=True)
+        grant(db, manager, "organization.handover", "company")
+        grant(db, manager, "customer.edit", "company")
+        expired, _, _ = create_user(db, company)
+        grant(db, expired, "customer.view", "company", expired=True)
+        recipient = str(expired.employee_id)
+    route = "/api/v1/organization/handover"
+    item = client.get(route, headers=auth, params={"employee": original}).json()[0]
+    data = {**item, "reason": "Synthetic transfer", "employee_id": recipient}
+    assert write(client, auth, "POST", route, data).status_code == 403
+    assert write(client, auth, "POST", route, {**data, "reason": "   "}).status_code == 422
+    barrier = Barrier(2)
+
+    def transfer(label):
+        employee = identities[label][0]
+        barrier.wait(timeout=5)
+        return write(
+            client, auth, "POST", route, {**data, "employee_id": employee}
+        ).status_code, employee
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = sorted(pool.map(transfer, ["finance", "unverified"]))
+    assert [s for s, _ in results] == [200, 409]
+    assert (
+        client.get(PATH + "/" + customer, headers=headers).json()["salesperson_id"] == results[0][1]
+    )
+    with session_factory().begin() as db:
+        event = db.scalars(
+            select(AuditLog).where(
+                AuditLog.entity_id == UUID(customer), AuditLog.action == "customer.transferred"
+            )
+        ).one()
+        assert event.details["related_id"] == results[0][1]

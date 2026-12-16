@@ -27,6 +27,8 @@ def main() -> int:
     try:
         company_code = input("Company code: ").strip()
         company_name = input("Company name: ").strip()
+        department_code = input("Department code: ").strip()
+        department_name = input("Department name: ").strip()
         employee_no = input("Employee number: ").strip()
         employee_name = input("Employee name: ").strip()
         username = input("Administrator username: ").strip()
@@ -38,6 +40,8 @@ def main() -> int:
                 db,
                 company_code=company_code,
                 company_name=company_name,
+                department_code=department_code,
+                department_name=department_name,
                 employee_no=employee_no,
                 employee_name=employee_name,
                 username=username,

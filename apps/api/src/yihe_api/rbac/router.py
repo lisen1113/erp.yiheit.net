@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.payload import permission_diff
 from yihe_api.audit.service import Actor, Category, audit_change
-from yihe_api.auth.models import Employee, User
+from yihe_api.auth.models import Department, Employee, User
 from yihe_api.auth.router import DB, authenticated, now_utc, revoke_all
 from yihe_api.auth.security import PASSWORD_HASHER, valid_new_password
 from yihe_api.db.models import Company
@@ -241,6 +241,13 @@ def create_user(payload: UserCreate, request: Request, db: DB) -> UserView:
             Employee.id == payload.employee_id,
             Employee.company_id == actor.company_id,
             Employee.is_active.is_(True),
+            Employee.department_id.in_(
+                select(Department.id).where(
+                    Department.company_id == actor.company_id,
+                    Department.is_active.is_(True),
+                    Department.pending_assignment.is_(False),
+                )
+            ),
         )
     )
     if employee is None:
@@ -281,6 +288,10 @@ def patch_user(id: UUID, payload: UserPatch, request: Request, db: DB) -> UserVi
     user = target_user(db, principal, id)
     version_matches(user.version_no, payload.version_no)
     if payload.status == "active" and user.status != "active":
+        if not db.scalar(
+            select(Employee.is_active).where(Employee.id == user.employee_id).with_for_update()
+        ):
+            raise ApiError(ErrorCode.FORBIDDEN)
         active_grants = list(
             db.scalars(
                 select(Permission)

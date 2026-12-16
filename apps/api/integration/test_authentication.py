@@ -39,7 +39,19 @@ def identity(monkeypatch):
         company = Company(code=uuid4().hex[:20], name="Test", created_by=actor, updated_by=actor)
         db.add(company)
         db.flush()
+        from yihe_api.auth.models import Department
+
+        department = Department(
+            company_id=company.id,
+            code=uuid4().hex,
+            name="Synthetic",
+            created_by=actor,
+            updated_by=actor,
+        )
+        db.add(department)
+        db.flush()
         employee = Employee(
+            department_id=department.id,
             company_id=company.id,
             employee_no="TEST",
             name="Test",

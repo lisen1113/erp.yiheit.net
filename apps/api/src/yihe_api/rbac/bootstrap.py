@@ -6,7 +6,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, Source, audit_change
-from yihe_api.auth.models import Employee, User
+from yihe_api.auth.models import Department, Employee, User
 from yihe_api.auth.security import PASSWORD_HASHER, valid_new_password
 from yihe_api.db.models import Company
 from yihe_api.rbac.models import Permission, Role, RolePermission, UserRole
@@ -80,6 +80,8 @@ def bootstrap_admin(
     *,
     company_code: str,
     company_name: str,
+    department_code: str,
+    department_name: str,
     employee_no: str,
     employee_name: str,
     username: str,
@@ -88,6 +90,8 @@ def bootstrap_admin(
     values = (
         (company_code, 20),
         (company_name, 200),
+        (department_code, 32),
+        (department_name, 100),
         (employee_no, 32),
         (employee_name, 200),
         (username, 100),
@@ -110,6 +114,7 @@ def bootstrap_admin(
         raise ValueError("An administrator has already been bootstrapped")
     actor_id = uuid4()
     company = db.scalar(select(Company).where(Company.code == company_code).with_for_update())
+    new_company = company is None
     if company is None:
         company = Company(
             code=company_code, name=company_name, created_by=actor_id, updated_by=actor_id
@@ -118,7 +123,30 @@ def bootstrap_admin(
         db.flush()
     elif company.is_deleted or company.name != company_name:
         raise ValueError("The existing company does not match the bootstrap identity")
+    if new_company:
+        department = Department(
+            company_id=company.id,
+            code=department_code.strip().upper(),
+            name=department_name.strip(),
+            created_by=actor_id,
+            updated_by=actor_id,
+        )
+        db.add(department)
+        db.flush()
+    else:
+        existing = db.scalar(
+            select(Department).where(
+                Department.company_id == company.id,
+                Department.code == department_code.strip().upper(),
+                Department.is_active.is_(True),
+                Department.pending_assignment.is_(False),
+            )
+        )
+        if existing is None or existing.name != department_name.strip():
+            raise ValueError("Select an existing active department")
+        department = existing
     employee = Employee(
+        department_id=department.id,
         company_id=company.id,
         employee_no=employee_no,
         name=employee_name,

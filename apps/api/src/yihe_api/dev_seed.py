@@ -121,6 +121,22 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
         db.flush()
 
     for no, name, _ in PEOPLE:
+        from yihe_api.auth.models import Department
+
+        department_code = "SALES" if no == "E005" else "OPS"
+        department_id = seed_id("department", department_code)
+        if db.get(Department, department_id) is None:
+            db.add(
+                Department(
+                    id=department_id,
+                    company_id=company.id,
+                    code=department_code,
+                    name=department_code,
+                    created_by=ACTOR_ID,
+                    updated_by=ACTOR_ID,
+                )
+            )
+            db.flush()
         employee_id = seed_id("employee", no)
         user_id = seed_id("user", no)
         username = f"demo-{no.lower()}"
@@ -131,6 +147,8 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
                 Employee(
                     id=employee_id,
                     company_id=company.id,
+                    department_id=department_id,
+                    is_salesperson=no == "E005",
                     employee_no=no,
                     name=name,
                     email=email,
@@ -282,6 +300,7 @@ def seed_dev(db: Session, password: str) -> dict[str, int]:
         "customer_profile": len(CUSTOMERS),
         "business_partner": len(PARTNERS),
         "company": 1,
+        "department": 2,
         "employee": len(PEOPLE),
         "app_user": len(PEOPLE),
         "role": len(roles),
@@ -413,6 +432,16 @@ def seed_reset(db: Session) -> bool:
             raise ValueError("Reset cannot remove non-seed or modified business partners")
         db.delete(record)
     db.flush()
+    from yihe_api.auth.models import Department
+
+    db.execute(
+        delete(Department).where(
+            Department.company_id == company.id,
+            Department.id.in_([seed_id("department", code) for code in ("SALES", "OPS")]),
+            Department.version_no == 1,
+            Department.created_by == ACTOR_ID,
+        )
+    )
     db.delete(company)
     db.flush()
     return True

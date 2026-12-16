@@ -274,3 +274,47 @@ def test_customer_pricing_handoff_reads_frozen_decisions(catalog):  # noqa: F811
             == decision
         )
         assert pricing_service.read_price_snapshot(db, uuid4(), identifier) is None
+
+
+def test_employee_disable_revokes_current_and_future_product_scope(catalog):  # noqa: F811
+    from test_authorization import create_user
+    from yihe_api.auth.models import Employee
+
+    client, maker, _ = catalog
+    base, _, _ = model(catalog, "quantity")
+    sku = create(client, maker, ROOT + "/skus", base)
+    with session_factory().begin() as db:
+        row = db.get(ProductSKU, UUID(sku))
+        owner = db.get(User, row.created_by)
+        manager, _, auth = create_user(db, row.company_id, verified=True)
+        grant(db, manager, "organization.manage", "company")
+        person = db.get(Employee, owner.employee_id)
+        data = {
+            "employee_no": person.employee_no,
+            "id": str(person.id),
+            "department_id": str(person.department_id),
+            "name": person.name,
+            "is_active": False,
+            "version_no": person.version_no,
+        }
+        for offset in (0, 30):
+            db.add(
+                ProductOwnerAssignment(
+                    company_id=row.company_id,
+                    sku_id=row.id,
+                    product_owner_user_id=owner.id,
+                    effective_from=business_date() + timedelta(days=offset),
+                    created_by=manager.id,
+                    updated_by=manager.id,
+                )
+            )
+    result = write(client, auth, "POST", "/api/v1/organization/records", data)
+    assert result.status_code == 200, result.text
+    with session_factory().begin() as db:
+        assert list(
+            db.scalars(
+                select(ProductOwnerAssignment.is_active).where(
+                    ProductOwnerAssignment.sku_id == UUID(sku)
+                )
+            )
+        ) == [False, False]

@@ -41,6 +41,7 @@ class Field(StrEnum):
     SPU_COUNT = "spu_count"
     SKU_COUNT = "sku_count"
     IMPORT_RESULT = "import_result"
+    HANDOVER_REASON = "handover_reason"
     IMPORT_REVIEW_REASON = "import_review_reason"
     BANK_LAST4 = "last4"
     BANK_FINGERPRINT_PREFIX = "fingerprint_prefix"
@@ -146,6 +147,13 @@ def permission_codes(values: Iterable[str]) -> list[str]:
 
 
 def validate(field: Field, value: object) -> AuditValue:
+    if (
+        field == Field.HANDOVER_REASON
+        and isinstance(value, str)
+        and 0 < len(value.strip()) <= 200
+        and value.isprintable()
+    ):
+        return value.strip()
     if field == Field.IMPORT_REVIEW_REASON and isinstance(value, str) and 0 < len(value) <= 500:
         return value
     if field == Field.CATEGORY_ERROR_CODE and isinstance(value, str):
