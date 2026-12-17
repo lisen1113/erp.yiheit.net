@@ -400,11 +400,17 @@ def test_customer_contacts_lifecycle(users):
                 )
             )
         )
-        assert len(events) == 8
-        assert {e.action for e in events} == {
-            "customer_contact." + action
-            for action in ("create", "edit", "primary", "unmark", "disable", "enable")
-        }
+        assert sorted(e.action for e in events) == [
+            "customer_contact.create",
+            "customer_contact.create",
+            "customer_contact.disable",
+            "customer_contact.edit",
+            "customer_contact.enable",
+            "customer_contact.primary",
+            "customer_contact.primary",
+            "customer_contact.unmark",
+            "idempotency.replayed",
+        ]
         assert all(
             "示例甲" not in str(e.details) and "13800000000" not in str(e.details) for e in events
         )
