@@ -516,3 +516,42 @@ def test_contacts_follow_handover_department_and_disable(users):
         == 200
     )
     assert client.get(url, headers=viewer).status_code == 401
+
+
+def test_contact_database_guards_and_excel_template(users):
+    from base64 import b64encode
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+    from sqlalchemy import update
+    from sqlalchemy.exc import IntegrityError
+    from yihe_api.master_data.customer_models import CustomerContact
+
+    client, ids, _ = users
+    employee, admin = ids["admin"]
+    cid = create(client, admin, payload(employee))
+    url = f"{PATH}/{cid}/contacts"
+    book = load_workbook(BytesIO(client.get(url + "/template?format=xlsx", headers=admin).content))
+    book.active.append(["Alpha", "123", None, 1])
+    book.active.append(["Beta", None, "test@example.test", 0])
+    stream = BytesIO()
+    book.save(stream)
+    body = {"action": "import", "format": "xlsx", "content": b64encode(stream.getvalue()).decode()}
+    response = write(client, admin, "POST", url, body)
+    assert response.status_code == 200, response.text
+    primary, other = client.get(url, headers=admin).json()
+    assert primary["is_primary"] and not other["is_primary"]
+    with session_factory().begin() as db:
+        foreign = db.get(Employee, UUID(ids["foreign"][0])).company_id
+    for row, values in (
+        (other, {"is_primary": True}),
+        (primary, {"is_active": False}),
+        (other, {"company_id": foreign}),
+    ):
+        with pytest.raises(IntegrityError), session_factory().begin() as db:
+            db.execute(
+                update(CustomerContact)
+                .where(CustomerContact.id == UUID(row["id"]))
+                .values(**values)
+            )
+    assert client.get(url, headers=admin).json() == [primary, other]

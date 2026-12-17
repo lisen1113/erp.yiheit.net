@@ -38,6 +38,10 @@ async function login(editable: boolean) {
     });
     if (path.endsWith("/salespeople")) return Response.json([{ id: "employee-id", name: "示例销售" }]);
     if (path.startsWith("/api/v1/customers?")) return Response.json({ items: [customer], total: 1, page: 1, page_size: 25 });
+    if (path === "/api/v1/customers/customer-id/contacts") return Response.json([
+      {id:"one",name:"示例甲",mobile:"123",email:null,is_active:true,is_primary:true,version_no:1,review_ids:["two"]},
+      {id:"two",name:"示例乙",mobile:"123",email:null,is_active:true,is_primary:false,version_no:1,review_ids:["one"]},
+    ]);
     if (path === "/api/v1/customers/customer-id") {
       return Response.json(init?.method === "PATCH" ? { resource_id: customer.id } : customer);
     }
@@ -82,4 +86,13 @@ it("opens the create form and submits edit with both versions and an idempotency
     });
     expect(patch?.key).toBeTruthy();
   });
+}, 25000);
+
+it("shows contact review warnings without mutation controls for read-only customers", async () => {
+  await login(false);
+  fireEvent.click(screen.getByRole("button", {name:/详\s*情/}));
+  fireEvent.click(await screen.findByRole("button",{name:"查看联系人"}));
+  expect(await screen.findByText(/请人工核对/)).toBeTruthy();
+  expect(screen.getByText("主联系人")).toBeTruthy();
+  expect(screen.queryByRole("button",{name:/新增联系人|编辑联系人|设为主联系人/})).toBeNull();
 }, 25000);
