@@ -12,6 +12,7 @@ from yihe_api.bank_accounts.security_router import router as bank_security_route
 from yihe_api.company_profile.router import router as company_profile_router
 from yihe_api.errors import ERROR_RESPONSES, TRACE_HEADERS, install_error_handlers
 from yihe_api.files.router import router as files_router
+from yihe_api.master_data.contacts import router as contacts_router
 from yihe_api.master_data.customer_import_router import router as customer_import_router
 from yihe_api.master_data.customer_router import router as customers_router
 from yihe_api.master_data.router import router as partners_router
@@ -68,6 +69,7 @@ app.include_router(partners_router, prefix="/v1", include_in_schema=False)
 
 app.include_router(customer_import_router, prefix="/api/v1")
 app.include_router(customer_import_router, prefix="/v1", include_in_schema=False)
+app.include_router(contacts_router, prefix="/api/v1")
 app.include_router(customers_router, prefix="/api/v1")
 app.include_router(customers_router, prefix="/v1", include_in_schema=False)
 

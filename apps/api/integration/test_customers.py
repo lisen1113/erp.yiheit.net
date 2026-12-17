@@ -338,3 +338,181 @@ def test_concurrent_handover_has_one_winner_and_one_audit(users):
             )
         ).one()
         assert event.details["related_id"] == results[0][1]
+
+
+def test_customer_contacts_lifecycle(users):
+    client, ids, _ = users
+    employee, admin = ids["admin"]
+    cid = create(client, admin, payload(employee))
+    url = f"{PATH}/{cid}/contacts"
+
+    def records():
+        res = client.get(url, headers=admin)
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    def change(data, key=None):
+        res = write(client, admin, "POST", url, data, key)
+        assert res.status_code == 200, res.text
+        return res.json()["resource_id"]
+
+    before = client.get(PATH + "/" + cid, headers=admin).json()
+    assert records() == []
+    key = str(uuid4())
+    body = {
+        "action": "create",
+        "name": "示例甲",
+        "mobile": "１３８-００００ ００００",
+        "email": "A@EXAMPLE.TEST",
+    }
+    first = change(body, key)
+    assert change(body, key) == first
+    assert len(records()) == 1 and not records()[0]["is_primary"]
+    for fields in ({"mobile": "13800000000"}, {"email": "a@example.test"}):
+        res = write(client, admin, "POST", url, {"action": "create", "name": " 示例甲 ", **fields})
+        assert res.status_code == 409 and res.json()["code"] == "CUSTOMER_CONTACT_DUPLICATE"
+    second = change({"action": "create", "name": "示例甲"})
+    assert all(r["review_ids"] for r in records())
+    change(
+        {
+            "action": "edit",
+            "id": second,
+            "version_no": 1,
+            "name": "示例甲",
+            "email": "b@example.test",
+        }
+    )
+    assert len(records()) == 2
+    change({"action": "primary", "id": first, "version_no": 1})
+    change({"action": "primary", "id": second, "version_no": 2, "expected_primary_id": first})
+    assert records()[0]["id"] == second and records()[0]["is_primary"]
+    change({"action": "disable", "id": second, "version_no": 3})
+    assert not any(r["is_primary"] for r in records())
+    change({"action": "enable", "id": second, "version_no": 4})
+    assert not any(r["is_primary"] for r in records())
+    assert client.get(PATH + "/" + cid, headers=admin).json() == before
+    with session_factory().begin() as db:
+        events = list(
+            db.scalars(
+                select(AuditLog).where(
+                    AuditLog.entity_id.in_([UUID(first), UUID(second)]),
+                    AuditLog.entity_type == "customer_contact",
+                )
+            )
+        )
+        assert len(events) == 8
+        assert {e.action for e in events} == {
+            "customer_contact." + action
+            for action in ("create", "edit", "primary", "unmark", "disable", "enable")
+        }
+        assert all(
+            "示例甲" not in str(e.details) and "13800000000" not in str(e.details) for e in events
+        )
+
+
+def test_contact_primary_concurrency(users):
+    client, ids, _ = users
+    employee, admin = ids["admin"]
+    url = f"{PATH}/{create(client, admin, payload(employee))}/contacts"
+    targets = [
+        write(client, admin, "POST", url, {"name": name, "action": "create"}).json()["resource_id"]
+        for name in ("Alpha", "Beta")
+    ]
+    barrier = Barrier(2)
+
+    def promote(target):
+        barrier.wait(timeout=10)
+        return write(
+            client, admin, "POST", url, {"id": target, "version_no": 1, "action": "primary"}
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(promote, targets)) == [200, 409]
+    assert sum(row["is_primary"] for row in client.get(url, headers=admin).json()) == 1
+
+
+def test_contact_company_scope_and_parent_tampering(users):
+    client, ids, _ = users
+    employee, admin = ids["admin"]
+    cid = create(client, admin, payload(employee))
+    other = create(client, admin, payload(employee, "OTHER"))
+    url = f"{PATH}/{cid}/contacts"
+    body = {"action": "create", "name": "Alpha"}
+    assert client.get(url, headers=ids["foreign"][1]).status_code == 404
+    assert write(client, ids["finance"][1], "POST", url, body).status_code == 403
+    assert write(client, admin, "POST", url, {**body, "customer_id": other}).status_code == 422
+    rid = write(client, admin, "POST", url, body).json()["resource_id"]
+    assert (
+        write(
+            client,
+            admin,
+            "POST",
+            f"{PATH}/{other}/contacts",
+            {"action": "disable", "id": rid, "version_no": 1},
+        ).status_code
+        == 404
+    )
+    assert client.get(url, headers=admin).json()[0]["is_active"]
+
+
+def test_contact_import_atomic(users):
+    from base64 import b64encode
+
+    client, ids, _ = users
+    employee, admin = ids["admin"]
+    url = f"{PATH}/{create(client, admin, payload(employee))}/contacts"
+    header = client.get(url + "/template?format=csv", headers=admin).content
+
+    def load(rows):
+        content = b64encode(header + rows.encode()).decode()
+        return write(
+            client, admin, "POST", url, {"action": "import", "format": "csv", "content": content}
+        )
+
+    assert load("A,123,,1\nA,123,,0").status_code == 409
+    assert client.get(url, headers=admin).json() == []
+    assert load("A,123,,1\nB,123,,0").status_code == 200
+    assert len(client.get(url, headers=admin).json()) == 2
+
+
+def test_contacts_follow_handover_department_and_disable(users):
+    client, ids, company = users
+    employee, admin = ids["admin"]
+    cid = create(client, admin, payload(employee))
+    url = f"{PATH}/{cid}/contacts"
+    with session_factory().begin() as db:
+        manager, _, auth = create_user(db, company, verified=True)
+        for code in ("organization.handover", "organization.manage", "customer.edit"):
+            grant(db, manager, code, "company")
+        user, _, viewer = create_user(db, company)
+        grant(db, user, "customer.view", "department")
+        person = db.get(Employee, user.employee_id)
+        new_id = str(person.id)
+        home = str(db.get(Employee, UUID(employee)).department_id)
+        edit = {
+            "id": new_id,
+            "employee_no": person.employee_no,
+            "department_id": home,
+            "name": "Synthetic",
+            "version_no": 1,
+        }
+    assert client.get(url, headers=viewer).status_code == 404
+    org = "/api/v1/organization"
+    assert write(client, auth, "POST", org + "/records", edit).status_code == 200
+    assert client.get(url, headers=viewer).status_code == 200
+    transfer = {
+        "kind": "customer",
+        "id": cid,
+        "version_no": 1,
+        "reason": "Synthetic",
+        "employee_id": ids["finance"][0],
+    }
+    assert write(client, auth, "POST", org + "/handover", transfer).status_code == 200
+    assert client.get(url, headers=viewer).status_code == 404
+    assert (
+        write(
+            client, auth, "POST", org + "/records", {**edit, "version_no": 2, "is_active": False}
+        ).status_code
+        == 200
+    )
+    assert client.get(url, headers=viewer).status_code == 401
