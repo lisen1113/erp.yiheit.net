@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
 import { createAuthSession } from "../../lib/auth-session";
+import { Contacts } from "./contacts";
 import { permissionState } from "../../lib/authorization";
 
 type Schema = components["schemas"];
@@ -335,7 +336,7 @@ export default function Customers() {
         </>}
       </Space>
     </Modal>
-    <Modal title={detail?.partner.name} open={!!detail} footer={null} onCancel={() => setDetail(undefined)}>
+    <Modal width={820} title={detail?.partner.name} open={!!detail} footer={null} onCancel={() => setDetail(undefined)}>
       {detail && <Descriptions column={1} items={[
         { key: "partner", label: "统一主体", children: <Link href={`/business-partners?partner_id=${detail.business_partner_id}`}>{detail.partner.code}</Link> },
         { key: "roles", label: "主体角色", children: detail.partner.partner_type === "BOTH" ? "客户 / 供应商" : "客户" },
@@ -347,6 +348,8 @@ export default function Customers() {
         { key: "created", label: "创建时间", children: detail.created_at },
         { key: "updated", label: "更新时间", children: detail.updated_at },
       ]} />}
+      {detail?.is_active && <Contacts key={detail.id} customer={detail.id} headers={auth.authorization() ?? {}}
+        edit={can("customer.edit")} disable={can("customer.disable")} />}
     </Modal>
   </main>;
 }
