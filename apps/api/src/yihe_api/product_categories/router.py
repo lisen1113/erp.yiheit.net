@@ -594,6 +594,10 @@ def change(
                     raise CategoryRejection(ErrorCode.VERSION_CONFLICT, "PREVIEW_STALE", id, action)
             if action == "enable" and row.parent_id is not None:
                 assert_category_can_gain_child(tx, actor.company_id, row.parent_id)
+            if action == "enable" and row.default_unit_id:
+                from yihe_api.products.rates import ensure_unit
+
+                ensure_unit(tx, actor.company_id, row.default_unit_id)
             row.is_active = action == "enable"
         rebuild(rows, actor, id)
         row.version_no += 1

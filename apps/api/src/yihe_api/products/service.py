@@ -18,13 +18,13 @@ from yihe_api.product_categories.router import (
     rules,
 )
 from yihe_api.product_categories.schema import validate_attributes
+from yihe_api.products import rates
 from yihe_api.products.models import (
     LegacyProductMap,
     ProductBrand,
     ProductMaster,
     ProductSKU,
     ProductSPU,
-    ProductUnit,
     TrackingModeChange,
 )
 from yihe_api.products.schemas import SKUCreate, SPUCreate
@@ -103,6 +103,7 @@ def create_spu(
 def create_sku(
     db: Session, company: UUID, actor: UUID, payload: SKUCreate, *, id: UUID | None = None
 ) -> ProductSKU:
+    rates.lock_company(db, company)
     spu = get(db, ProductSPU, company, payload.spu_id)
     category = availability(db, company, spu.category_id)
     if (
@@ -114,14 +115,18 @@ def create_sku(
         raise FinalFailure(ErrorCode.CONFLICT)
     ensure_sku_attributes(db, company, category, payload.attributes)
     unit_id = payload.unit_id or category.default_unit_id
-    if unit_id is None or not get(db, ProductUnit, company, unit_id).is_active:
-        raise FinalFailure(ErrorCode.PRODUCT_UNIT_REQUIRED)
-    values = payload.model_dump(exclude={"unit_id", "default_tax_rate", "tracking_mode"})
+    rates.ensure_unit(db, company, unit_id)
+    values = payload.model_dump(
+        exclude={"unit_id", "default_tax_rate", "tax_code", "tracking_mode"}
+    )
     rate = payload.default_tax_rate
-    if rate is None:
+    inherited = None
+    if rate is None and not payload.tax_code:
         rate = (
             category.default_tax_rate if category.default_tax_rate is not None else Decimal("0.13")
         )
+        inherited = category.tax_version_id
+    version = rates.resolve(db, company, rate, payload.tax_code, inherited)
     row = ProductSKU(
         id=id or uuid4(),
         company_id=company,
@@ -129,7 +134,8 @@ def create_sku(
         updated_by=actor,
         brand_id=spu.brand_id,
         unit_id=unit_id,
-        default_tax_rate=rate,
+        default_tax_rate=version.rate,
+        tax_version_id=version.id,
         tracking_mode=payload.tracking_mode or category.default_tracking_mode or "quantity",
         **values,
     )

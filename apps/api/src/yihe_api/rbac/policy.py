@@ -133,6 +133,8 @@ WAREHOUSE_GRANTS = {
     ),
 }
 HIGH_PERMISSIONS = SOD_ACTIONS | {
+    "tax_rate.manage",
+    "tax_rate.approve",
     "product.merge.submit",
     "product.merge.approve",
     "product.merge.execute",

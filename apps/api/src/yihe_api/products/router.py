@@ -18,7 +18,7 @@ from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Operation, Success
 from yihe_api.master_data.router import Idempotency, dispatch
 from yihe_api.product_categories.router import load
-from yihe_api.products import service
+from yihe_api.products import rates, service
 from yihe_api.products.models import (
     LegacyProductMap,
     ProductBrand,
@@ -166,6 +166,8 @@ def create_directory(
     model = DIRECTORIES[table]
 
     def work(tx: Session, actor: Actor) -> Success:
+        if model is ProductUnit:
+            rates.lock_company(tx, actor.company_id)
         row = model(
             company_id=actor.company_id,
             created_by=actor.user_id,
@@ -339,10 +341,13 @@ def set_active(
     model = ITEMS[table]
 
     def work(tx: Session, actor: Actor) -> Success:
+        rates.lock_company(tx, actor.company_id)
         row = service.get(tx, model, actor.company_id, id, lock=True)
         check_version(row, payload)
         if isinstance(row, ProductSKU):
             require_unmerged(row)
+            if action == "enable":
+                rates.ensure_unit(tx, actor.company_id, row.unit_id)
         row.is_active = action == "enable"
         stamp(row, actor)
         audit(
@@ -386,9 +391,15 @@ def defaults(
             and not service.get(tx, ProductUnit, actor.company_id, payload.unit_id).is_active
         ):
             raise FinalFailure(ErrorCode.PRODUCT_UNIT_REQUIRED)
+        tax = (
+            rates.resolve(tx, actor.company_id, payload.tax_rate, payload.tax_code)
+            if payload.tax_rate is not None or payload.tax_code
+            else None
+        )
+        row.tax_version_id = tax.id if tax else None
         row.default_unit_id, row.default_tax_rate, row.default_tracking_mode = (
             payload.unit_id,
-            payload.tax_rate,
+            tax.rate if tax else None,
             payload.tracking_mode,
         )
         row.updated_by = actor.user_id
