@@ -227,5 +227,6 @@ class TaxVersion(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
     approved_by: Mapped[UUID | None]
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     close_by: Mapped[UUID | None]
+    close_reason: Mapped[str | None] = mapped_column(String(200))
     close_on: Mapped[date | None]
     reason: Mapped[str] = mapped_column(String(250))

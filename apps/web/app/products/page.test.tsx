@@ -42,4 +42,7 @@ it("loads the SPU and SKU catalog and opens legacy and import tools for an autho
   fireEvent.click(screen.getByRole("tab", {name: "旧商品映射"}));
   fireEvent.click(screen.getByRole("button", {name: /新\s*建/}));
   expect(await screen.findByLabelText("旧编号")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"单位与税率治理"}));
+  expect(await screen.findByText("税率版本与财务复核")).toBeTruthy();
+  expect(screen.queryByText("提交税率草稿")).toBeNull();
 }, 25000);

@@ -243,7 +243,7 @@ def process(
                         row=number,
                         field="template_version",
                         code="TEMPLATE_VERSION_UNSUPPORTED",
-                        message="请在每行填写模板版本 1。其他版本请下载当前模板后迁移。",
+                        message="旧版模板填写 1，含税率编码的新版模板填写 2。",
                     )
                 )
                 continue

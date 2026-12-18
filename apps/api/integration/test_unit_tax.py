@@ -1,8 +1,10 @@
 """T029 real PostgreSQL integration and isolation tests."""
 
+import csv
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from io import StringIO
 from threading import Barrier
 from uuid import uuid4
 
@@ -149,3 +151,83 @@ def test_stale_rate_import(catalog):  # noqa: F811
     assert act(client, reviewer, v["id"], 2).status_code == 200
     assert batch_action(client, maker, batch, "commit", 3).status_code == 409
     assert not client.get(ROOT + "/skus", headers=maker).json()
+
+
+def test_fallback_and_unit_label(catalog):  # noqa: F811
+    client, maker, _ = catalog
+    base, cat, defaults = model(catalog, "quantity")
+    res = write(
+        client,
+        maker,
+        "PATCH",
+        ROOT + "/category-defaults/" + cat,
+        {**defaults, "version_no": 2, "tax_rate": None},
+    )
+    assert res.status_code == 200
+    create(client, maker, ROOT + "/skus", base)
+    assert client.get(ROOT + "/skus", headers=maker).json()[0]["default_tax_rate"] == "0.1300"
+    assert (
+        write(
+            client,
+            maker,
+            "PATCH",
+            ROOT + "/units/" + defaults["unit_id"],
+            {"name": "箱", "version_no": 1},
+        ).status_code
+        == 409
+    )
+
+
+def test_tax_isolation_and_audit(catalog):  # noqa: F811
+    from uuid import UUID
+
+    from sqlalchemy import select
+    from test_authorization import create_company, create_user, grant
+    from yihe_api.audit.models import AuditLog
+    from yihe_api.auth.router import session_factory
+
+    client, maker, reviewer = catalog
+    id = rate(catalog)
+    with session_factory().begin() as db:
+        user, _, headers = create_user(db, create_company(db), verified=True)
+        for permission in ("product.view", "tax_rate.approve"):
+            grant(db, user, permission, "company")
+    assert act(client, headers, id).status_code == 404
+    assert client.get(R, headers=headers).json() == []
+    key = str(uuid4())
+    body = {"version_no": 1, "action": "approve", "reason": "财务复核通过"}
+    for _ in range(2):
+        assert (
+            write(client, reviewer, "POST", R + "/" + id + "/decision", body, key).status_code
+            == 200
+        )
+    with session_factory().begin() as db:
+        event = db.scalars(
+            select(AuditLog).where(
+                AuditLog.action == "tax_rate_version.approve", AuditLog.entity_id == UUID(id)
+            )
+        ).one()
+        assert event.details["directory_reason"] == body["reason"]
+        assert event.details["directory_version"] == 2
+    assert act(client, maker, id, 2, "request_disable").status_code == 200
+    assert act(client, maker, id, 3).status_code == 403
+    assert act(client, reviewer, id, 3, "reject").status_code == 200
+
+
+def test_v2_tax_import(catalog):  # noqa: F811
+    client, maker, reviewer = catalog
+    model(catalog, "quantity")
+    for name in ("ZERO", "EXEMPT"):
+        assert act(client, reviewer, rate(catalog, name)).status_code == 200
+    data = list(csv.reader(StringIO(product_file().decode())))
+    data[0].extend(["tax_code", "template_version"])
+    data[1].extend(["ZERO", "2"])
+    out = StringIO()
+    csv.writer(out).writerows(data)
+    result = upload(client, maker, out.getvalue().encode())
+    assert not result["errors"], result
+    id = result["batch_id"]
+    assert batch_action(client, maker, id, "submit", 1).status_code == 200
+    assert batch_action(client, reviewer, id, "approve", 2).status_code == 200
+    assert batch_action(client, maker, id, "commit", 3).status_code == 200
+    assert client.get(ROOT + "/skus", headers=maker).json()[0]["default_tax_rate"] == "0.0000"

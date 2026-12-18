@@ -1,6 +1,6 @@
 """Fixed synthetic catalog covering the four tracking modes."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from yihe_api.products.models import ProductBrand, ProductSKU, ProductSPU, ProductUnit
+from yihe_api.products.models import ProductBrand, ProductSKU, ProductSPU, ProductUnit, TaxVersion
 from yihe_api.products.schemas import SKUCreate, SPUCreate
 from yihe_api.products.service import create_sku, create_spu
 
@@ -47,6 +47,25 @@ ITEMS: tuple[tuple[str, str, str, str, str, dict[str, Any]], ...] = (
 def seed_products(db: Session, company: UUID, actor: UUID) -> None:
     from yihe_api.dev_seed import seed_id
 
+    tax_id = seed_id("tax_rate_version", "SYNTH13")
+    if db.get(TaxVersion, tax_id) is None:
+        db.add(
+            TaxVersion(
+                id=tax_id,
+                company_id=company,
+                code="SYNTH13",
+                name="合成税率",
+                rate=Decimal("0.13"),
+                starts=date(2026, 1, 1),
+                status="PUBLISHED",
+                reason="SYNTHETIC",
+                created_by=actor,
+                updated_by=actor,
+                approved_by=seed_id("user", "E003"),
+                approved_at=datetime(2026, 1, 1, tzinfo=UTC),
+            )
+        )
+        db.flush()
     brand_id = seed_id("product_brand", "SYNTHETIC")
     unit_id = seed_id("product_unit", "EA")
     for model, id, code, name in (
@@ -110,6 +129,7 @@ def seed_products(db: Session, company: UUID, actor: UUID) -> None:
                         "tracking_mode": mode,
                         "attributes": attributes,
                         "default_tax_rate": Decimal("0.13"),
+                        "tax_code": "SYNTH13",
                     }
                 ),
                 id=seed_id("product_sku", code),
@@ -132,4 +152,18 @@ def reset_products(db: Session, company: UUID, actor: UUID) -> None:
             if not row.is_synthetic or row.created_by != actor or row.version_no != 1:
                 raise ValueError("Reset cannot remove non-seed or edited product data")
             db.delete(row)
+        db.flush()
+
+    from yihe_api.dev_seed import seed_id
+
+    tax = db.get(TaxVersion, seed_id("tax_rate_version", "SYNTH13"))
+    if tax is not None:
+        if (
+            tax.company_id != company
+            or tax.created_by != actor
+            or tax.version_no != 1
+            or tax.reason != "SYNTHETIC"
+        ):
+            raise ValueError("Changed tax data cannot be reset")
+        db.delete(tax)
         db.flush()

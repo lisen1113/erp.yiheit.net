@@ -40,18 +40,18 @@ class TaxDraft(DirectoryCreate):
     rate: TaxRate
     starts: date
     ends: date | None = None
-    reason: str = Field(min_length=1, max_length=250)
+    reason: str = Field(min_length=1, max_length=200, pattern=r"^[^\p{C}]+$")
 
 
 class Decision(ProductVersion):
-    reason: str = Field(min_length=1, max_length=250)
+    reason: str = Field(min_length=1, max_length=200, pattern=r"^[^\p{C}]+$")
     action: Literal["approve", "reject", "request_close", "request_disable"]
     ends: date | None = None
 
 
 class UnitChange(ProductVersion):
     active: bool
-    reason: str = Field(min_length=1, max_length=250)
+    reason: str = Field(min_length=1, max_length=200, pattern=r"^[^\p{C}]+$")
 
 
 def units(db: Session, company: UUID) -> list[ProductUnit]:
@@ -131,7 +131,8 @@ def unit_status(
             "product_unit",
             id,
             "enabled" if payload.active else "disabled",
-            reason=payload.reason,
+            reason="UNIT_STATUS",
+            metadata={"directory_reason": payload.reason, "directory_version": row.version_no},
         )
         return Success("product_unit", id)
 
@@ -174,7 +175,7 @@ def versions(db: DB, principal: Current) -> list[dict[str, Any]]:
             active=rates.effective(v, day),
             pending_close=v.close_by is not None,
             close_on=v.close_on,
-            reason=v.reason,
+            reason=v.close_reason or v.reason,
             created_by=v.created_by,
             approved_by=v.approved_by,
             approved_at=v.approved_at,
@@ -229,7 +230,16 @@ def draft(tx: Session, request: Request, actor: Actor, item: TaxDraft) -> UUID:
     )
     tx.add(row)
     tx.flush()
-    audit(tx, request, actor, "tax_rate_version", row.id, "drafted", reason=item.reason)
+    audit(
+        tx,
+        request,
+        actor,
+        "tax_rate_version",
+        row.id,
+        "drafted",
+        reason="TAX_DRAFT",
+        metadata={"directory_reason": item.reason, "directory_version": row.version_no},
+    )
     return row.id
 
 
@@ -285,6 +295,7 @@ def decide(
             elif payload.ends is not None:
                 raise FinalFailure(ErrorCode.VALIDATION_ERROR)
             row.close_by = actor.user_id
+            row.close_reason = payload.reason
         else:
             if payload.ends is not None:
                 raise FinalFailure(ErrorCode.VALIDATION_ERROR)
@@ -312,6 +323,7 @@ def decide(
                         row.ends = day - timedelta(days=1)
                         event = "disabled"
                 row.close_by = None
+                row.close_reason = None
                 row.close_on = None
             else:
                 raise FinalFailure(ErrorCode.CONFLICT)
@@ -323,7 +335,16 @@ def decide(
             if getattr(exc.orig, "sqlstate", None) == "23P01":
                 raise FinalFailure(ErrorCode.CONFLICT) from None
             raise
-        audit(tx, request, actor, "tax_rate_version", id, event, reason=payload.reason)
+        audit(
+            tx,
+            request,
+            actor,
+            "tax_rate_version",
+            id,
+            event,
+            reason="TAX_DECISION",
+            metadata={"directory_reason": payload.reason, "directory_version": row.version_no},
+        )
         return Success("tax_rate_version", id)
 
     return execute(

@@ -205,11 +205,39 @@ def update_directory(
     model = DIRECTORIES[table]
 
     def work(tx: Session, actor: Actor) -> Success:
+        if model is ProductUnit:
+            rates.lock_company(tx, actor.company_id)
         row = service.get(tx, model, actor.company_id, id, lock=True)
         check_version(row, payload)
+        if isinstance(row, ProductUnit):
+            from yihe_api.product_categories.models import ProductCategory
+            from yihe_api.products.schemas import code
+
+            referenced = tx.scalar(
+                select(ProductSKU.id).where(ProductSKU.unit_id == id).limit(1)
+            ) or tx.scalar(
+                select(ProductCategory.id).where(ProductCategory.default_unit_id == id).limit(1)
+            )
+            if referenced and code(row.name) != code(payload.name):
+                raise FinalFailure(ErrorCode.CONFLICT)
+            audit_change(
+                tx,
+                request=request,
+                actor=actor,
+                company_id=actor.company_id,
+                category=Category.MASTER_DATA,
+                action="product_unit.updated",
+                entity_type="product_unit",
+                entity_id=id,
+                reason="LABEL_CORRECTION",
+                before={"unit_label": row.name},
+                after={"unit_label": payload.name},
+                metadata={"directory_version": row.version_no + 1},
+            )
+        else:
+            audit(tx, request, actor, model.__tablename__, id, "updated")
         row.name = payload.name
         stamp(row, actor)
-        audit(tx, request, actor, model.__tablename__, id, "updated")
         return Success(model.__tablename__, id)
 
     return execute(

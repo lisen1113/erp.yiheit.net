@@ -42112,8 +42112,9 @@
           },
           "reason": {
             "type": "string",
-            "maxLength": 250,
+            "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\p{C}]+$",
             "title": "Reason"
           },
           "action": {
@@ -47369,8 +47370,9 @@
           },
           "reason": {
             "type": "string",
-            "maxLength": 250,
+            "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\p{C}]+$",
             "title": "Reason"
           }
         },
@@ -47770,8 +47772,9 @@
           },
           "reason": {
             "type": "string",
-            "maxLength": 250,
+            "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\p{C}]+$",
             "title": "Reason"
           }
         },

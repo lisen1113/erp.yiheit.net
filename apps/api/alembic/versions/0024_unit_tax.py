@@ -14,6 +14,7 @@ def upgrade() -> None:
       rate numeric(7,4) NOT NULL CHECK(rate BETWEEN 0 AND 1),
       starts date NOT NULL, ends date, status varchar(16) NOT NULL,
       approved_by uuid, approved_at timestamptz, close_by uuid, close_on date,
+      close_reason varchar(200),
       reason varchar(250) NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
       created_by uuid NOT NULL, updated_by uuid NOT NULL, version_no integer NOT NULL DEFAULT 1,
