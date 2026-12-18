@@ -21,7 +21,7 @@ def upgrade() -> None:
       CONSTRAINT uq_tax_rate_version_company_id_id UNIQUE(company_id,id),
       CHECK (ends IS NULL OR ends>=starts),
       CHECK (status IN ('DRAFT','PUBLISHED','REJECTED','CANCELLED')),
-      CHECK (status <> 'PUBLISHED' OR (approved_by IS NOT NULL 
+      CHECK (status <> 'PUBLISHED' OR (approved_by IS NOT NULL
         AND approved_by<>created_by AND approved_at IS NOT NULL)),
       EXCLUDE USING gist(company_id WITH =,code WITH =,daterange(starts,ends,'[]') WITH &&)
         WHERE (status='PUBLISHED')

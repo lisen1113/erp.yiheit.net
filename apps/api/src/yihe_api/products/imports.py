@@ -36,7 +36,7 @@ from yihe_api.product_categories.imports import Preview, actor_for, decode
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_categories.router import lineage, load, rules
 from yihe_api.product_dedup.service import candidates, normalized
-from yihe_api.products import service
+from yihe_api.products import rates, service
 from yihe_api.products.models import (
     LegacyProductMap,
     ProductBrand,
@@ -171,6 +171,7 @@ def process(
         )
         return report, plan
 
+    selection = rates.Selection(db, actor.company_id)
     existing_sku_ids = set(
         db.scalars(
             select(ProductSKU.id).where(
@@ -374,14 +375,14 @@ def process(
                         field = column.key
                         raise FinalFailure(ErrorCode.PRODUCT_CODE_CONFLICT)
                 field = "sku_no"
-                sku = service.create_sku(db, actor.company_id, actor.user_id, sku_input)
+                sku = service.create_sku(
+                    db, actor.company_id, actor.user_id, sku_input, selection=selection
+                )
                 catalog = load(db, actor.company_id)
                 chain = lineage(catalog, catalog[category.id])
-                actual_unit = service.get(db, ProductUnit, actor.company_id, sku.unit_id)
-                from yihe_api.products.models import TaxVersion
-
-                tax = db.get(TaxVersion, sku.tax_version_id)
-                assert tax is not None
+                actual_unit = selection.units[sku.unit_id]
+                assert sku.tax_version_id is not None
+                tax = selection.versions[sku.tax_version_id]
                 normalized_sku = sku_input.model_copy(
                     update={
                         "unit_id": sku.unit_id,
@@ -941,10 +942,17 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
         spu = service.get(tx, ProductSPU, actor.company_id, id)
         if not spu.approved_at or not spu.approved_by or not spu.is_active:
             raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
+    selection = rates.Selection(tx, actor.company_id)
     for row in eligible_rows:
         sku = service.create_sku(
-            tx, actor.company_id, batch.submitted_by, SKUCreate.model_validate(row["input"])
+            tx,
+            actor.company_id,
+            batch.submitted_by,
+            SKUCreate.model_validate(row["input"]),
+            selection=selection,
         )
+        if str(sku.tax_version_id) != row["tax"][0]:
+            raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
         audit(
             tx, request, actor, "product_sku", sku.id, "created", metadata={"related_id": batch.id}
         )

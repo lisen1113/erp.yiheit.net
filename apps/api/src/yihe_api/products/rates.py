@@ -64,3 +64,66 @@ def resolve(
     if len(rows) != 1:
         raise FinalFailure(ErrorCode.TAX_RATE_UNAVAILABLE)
     return rows[0]
+
+
+class Selection:
+    """Read once under the company lock. Never reuse across transactions."""
+
+    def __init__(self, db: Session, company: UUID):
+        lock_company(db, company)
+        self.company = company
+        self.transaction = db.get_transaction()
+        self.day = today()
+        self.units = {
+            u.id: u
+            for u in db.scalars(
+                select(ProductUnit)
+                .where(
+                    ProductUnit.company_id == company,
+                    ProductUnit.is_active,
+                    ~ProductUnit.is_deleted,
+                )
+                .execution_options(populate_existing=True)
+            )
+        }
+        self.versions = {
+            v.id: v
+            for v in db.scalars(
+                select(TaxVersion)
+                .where(
+                    TaxVersion.company_id == company,
+                    TaxVersion.status == "PUBLISHED",
+                    TaxVersion.starts <= self.day,
+                    or_(TaxVersion.ends.is_(None), TaxVersion.ends >= self.day),
+                )
+                .execution_options(populate_existing=True)
+            )
+        }
+
+    def pick(
+        self,
+        db: Session,
+        company: UUID,
+        unit: UUID | None,
+        rate: Decimal | None,
+        code: str | None,
+        inherited: UUID | None,
+    ) -> TaxVersion:
+        if (
+            db.get_transaction() is not self.transaction
+            or self.company != company
+            or self.day != today()
+        ):
+            raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
+        if unit not in self.units:
+            raise FinalFailure(ErrorCode.PRODUCT_UNIT_REQUIRED)
+        matches = [
+            v
+            for v in self.versions.values()
+            if (rate is None or v.rate == rate)
+            and (not code or v.code == code)
+            and (not inherited or v.id == inherited)
+        ]
+        if len(matches) != 1:
+            raise FinalFailure(ErrorCode.TAX_RATE_UNAVAILABLE)
+        return matches[0]

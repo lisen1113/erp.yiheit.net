@@ -101,9 +101,16 @@ def create_spu(
 
 
 def create_sku(
-    db: Session, company: UUID, actor: UUID, payload: SKUCreate, *, id: UUID | None = None
+    db: Session,
+    company: UUID,
+    actor: UUID,
+    payload: SKUCreate,
+    *,
+    id: UUID | None = None,
+    selection: rates.Selection | None = None,
 ) -> ProductSKU:
-    rates.lock_company(db, company)
+    if selection is None:
+        rates.lock_company(db, company)
     spu = get(db, ProductSPU, company, payload.spu_id)
     category = availability(db, company, spu.category_id)
     if (
@@ -115,7 +122,8 @@ def create_sku(
         raise FinalFailure(ErrorCode.CONFLICT)
     ensure_sku_attributes(db, company, category, payload.attributes)
     unit_id = payload.unit_id or category.default_unit_id
-    rates.ensure_unit(db, company, unit_id)
+    if selection is None:
+        rates.ensure_unit(db, company, unit_id)
     values = payload.model_dump(
         exclude={"unit_id", "default_tax_rate", "tax_code", "tracking_mode"}
     )
@@ -126,7 +134,11 @@ def create_sku(
             category.default_tax_rate if category.default_tax_rate is not None else Decimal("0.13")
         )
         inherited = category.tax_version_id
-    version = rates.resolve(db, company, rate, payload.tax_code, inherited)
+    version = (
+        selection.pick(db, company, unit_id, rate, payload.tax_code, inherited)
+        if selection
+        else rates.resolve(db, company, rate, payload.tax_code, inherited)
+    )
     row = ProductSKU(
         id=id or uuid4(),
         company_id=company,
