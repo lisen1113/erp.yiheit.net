@@ -278,7 +278,7 @@ def decide(
             .with_for_update()
         )
         if not row:
-            raise FinalFailure(ErrorCode.NOT_FOUND)
+            raise ApiError(ErrorCode.NOT_FOUND)
         if row.version_no != payload.version_no:
             raise FinalFailure(ErrorCode.VERSION_CONFLICT)
         day = rates.today()
@@ -300,7 +300,7 @@ def decide(
             if payload.ends is not None:
                 raise FinalFailure(ErrorCode.VALIDATION_ERROR)
             if actor.user_id in (row.created_by, row.close_by):
-                raise FinalFailure(ErrorCode.FORBIDDEN)
+                raise ApiError(ErrorCode.SEPARATION_OF_DUTIES)
             if row.status == "DRAFT":
                 if approve and row.starts < day:
                     raise FinalFailure(ErrorCode.CONFLICT)
