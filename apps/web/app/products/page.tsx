@@ -7,6 +7,7 @@ import { apiRequest, createIdempotentOperation } from "../../lib/api-client";
 import { createAuthSession } from "../../lib/auth-session";
 import { permissionState } from "../../lib/authorization";
 import { Descriptions } from "./descriptions";
+import { Directories, type Tax } from "./directories";
 import { Pricing } from "./pricing";
 import { SkuDedup } from "./sku-dedup";
 import { ImportRows, type DuplicateDecision } from "./import-rows";
@@ -30,6 +31,8 @@ export default function Products() {
   const [auth] = useState(createAuthSession);
   const [showDescriptions, setShowDescriptions] = useState(false);
   const [showDedup, setShowDedup] = useState(false);
+  const [directories, setDirectories] = useState(false);
+  const [taxChoices,setTaxChoices]=useState<Tax[]>([]);
   const [showPricing, setShowPricing] = useState(false);
   const [grants, setGrants] = useState<Grants>();
   const [challenge, setChallenge] = useState<components["schemas"]["Challenge"]>();
@@ -114,6 +117,7 @@ export default function Products() {
   }
 
   function open(row: Row | null) {
+    if (!row && tab==="skus") void apiRequest<Tax[]>("/api/v1/products/tax-versions",{headers:headers()}).then(r=>setTaxChoices(r.data.filter(t=>t.active))).catch(fail);
     setEditing(row); setRequests(undefined); setFields(undefined); form.resetFields();
     if (row) {
       const attributes = Object.fromEntries(Object.entries((row.attributes ?? {}) as Record<string, unknown>)
@@ -232,7 +236,7 @@ export default function Products() {
       <Button type="primary" htmlType="submit">登录</Button>
     </Form> : <>
       <Button onClick={() => void auth.logout().catch(fail).finally(() => {
-        setGrants(undefined); setShowDedup(false); setData({}); setEditing(undefined); setRequests(undefined);
+        setDirectories(false);setTaxChoices([]);setGrants(undefined); setShowDedup(false); setData({}); setEditing(undefined); setRequests(undefined);
         setReport(undefined); setFile(undefined); setBatch(undefined); pending.current = null;
       })}>退出</Button>
       {can("view") && <Button onClick={() => { setShowDescriptions(value => !value); setShowDedup(false); }}>
@@ -244,7 +248,8 @@ export default function Products() {
       {can("view") && <Button onClick={() => setShowPricing(value => !value)}>
         {showPricing ? "返回商品档案" : "价格管理"}
       </Button>}
-      {showPricing ? <Pricing skus={options("skus", "sku_no")} headers={headers} can={can} onError={fail} /> :
+      {can("view") && <Button onClick={()=>{setDirectories(v=>!v);void load("units").catch(fail);}}>{directories?"关闭单位与税率":"单位与税率治理"}</Button>}
+      {directories ? <Directories headers={headers} can={can} manage={permissionState(grants,"tax_rate.manage")==="allowed"} approve={permissionState(grants,"tax_rate.approve")==="allowed"} onError={fail}/> : showPricing ? <Pricing skus={options("skus", "sku_no")} headers={headers} can={can} onError={fail} /> :
        showDedup ? <SkuDedup skus={options("skus", "sku_no")} headers={headers} can={can} refreshSkus={() => load("skus")} /> :
         showDescriptions ? <Descriptions categories={leaves} skus={options("skus", "sku_no")}
         headers={headers} editable={can("edit")} publishable={can("catalog.approve")} /> : <>
@@ -335,7 +340,8 @@ export default function Products() {
               <Form.Item name="sku_no" label="SKU编码" rules={[{required: true}]}><Input /></Form.Item>
               <Form.Item name="spu_id" label="SPU" rules={[{required: true}]}><Select options={(data.spus ?? []).filter(spu => spu.is_active && spu.approved_at).map(spu => ({value: spu.id, label: String(spu.name)}))} onChange={value => void skuRules(value)} /></Form.Item>
               <Form.Item name="manufacturer_part_no" label="厂商料号"><Input /></Form.Item>
-              <Form.Item name="unit_id" label="单位"><Select options={options("units","name")} /></Form.Item>
+              <Form.Item name="unit_id" label="单位"><Select options={data.units?.filter(u=>u.is_active).map(u=>({value:u.id,label:u.code+" · "+u.name}))} /></Form.Item>
+              <Form.Item name="tax_code" label="税率编码（区分同值税率）"><Select allowClear options={taxChoices.map(t=>({value:t.code,label:t.code+" · "+t.name+" · "+t.rate}))}/></Form.Item>
               <Form.Item name="default_tax_rate" label="默认税率"><InputNumber min={0} max={1} stringMode /></Form.Item>
               <Form.Item name="tracking_mode" label="跟踪模式"><Select options={modes} /></Form.Item>
             </>}

@@ -22,8 +22,8 @@ from yihe_api.pricing.router import router as pricing_router
 from yihe_api.product_categories.imports import router as product_categories_router
 from yihe_api.product_dedup.router import router as product_dedup_router
 from yihe_api.product_descriptions.router import router as product_descriptions_router
+from yihe_api.products.governance import router as products_router
 from yihe_api.products.imports import router as product_import_router
-from yihe_api.products.router import router as products_router
 from yihe_api.rbac.organization import router as organization_router
 from yihe_api.rbac.router import router as rbac_router
 from yihe_api.readiness import router as readiness_router

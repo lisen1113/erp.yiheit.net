@@ -36,7 +36,7 @@ from yihe_api.product_categories.imports import Preview, actor_for, decode
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_categories.router import lineage, load, rules
 from yihe_api.product_dedup.service import candidates, normalized
-from yihe_api.products import service
+from yihe_api.products import rates, service
 from yihe_api.products.models import (
     LegacyProductMap,
     ProductBrand,
@@ -76,8 +76,9 @@ COLUMNS = (
 )
 
 
-TEMPLATE_VERSION = "1"
-VERSIONED_COLUMNS = (*COLUMNS, "template_version")
+TEMPLATE_VERSION = "2"
+V1_COLUMNS = (*COLUMNS, "template_version")
+VERSIONED_COLUMNS = (*COLUMNS, "tax_code", "template_version")
 
 
 @router.get("/templates/{category_id}", operation_id="downloadProductTemplate")
@@ -162,7 +163,7 @@ def process(
         )
         return report, plan
     columns = tuple(rows[0][1]) if rows else ()
-    if columns not in (COLUMNS, VERSIONED_COLUMNS) or (rows and rows[0][2]):
+    if columns not in (COLUMNS, V1_COLUMNS, VERSIONED_COLUMNS) or (rows and rows[0][2]):
         report.errors.append(
             ImportIssue(
                 row=1, field="file", code="INVALID_HEADER", message="请使用标准商品主数据模板"
@@ -170,6 +171,7 @@ def process(
         )
         return report, plan
 
+    selection = rates.Selection(db, actor.company_id)
     existing_sku_ids = set(
         db.scalars(
             select(ProductSKU.id).where(
@@ -234,13 +236,15 @@ def process(
                 k: str(v).strip() if v is not None else ""
                 for k, v in zip(columns, cells, strict=False)
             }
-            if columns == VERSIONED_COLUMNS and values.get("template_version") != TEMPLATE_VERSION:
+            if columns != COLUMNS and values.get("template_version") != (
+                "1" if columns == V1_COLUMNS else TEMPLATE_VERSION
+            ):
                 report.errors.append(
                     ImportIssue(
                         row=number,
                         field="template_version",
                         code="TEMPLATE_VERSION_UNSUPPORTED",
-                        message="请在每行填写模板版本 1。其他版本请下载当前模板后迁移。",
+                        message="旧版模板填写 1，含税率编码的新版模板填写 2。",
                     )
                 )
                 continue
@@ -324,6 +328,7 @@ def process(
                         "approved_name_en",
                         "spec_name",
                         "default_tax_rate",
+                        "tax_code",
                         "tracking_mode",
                         "barcode",
                     )
@@ -370,14 +375,19 @@ def process(
                         field = column.key
                         raise FinalFailure(ErrorCode.PRODUCT_CODE_CONFLICT)
                 field = "sku_no"
-                sku = service.create_sku(db, actor.company_id, actor.user_id, sku_input)
+                sku = service.create_sku(
+                    db, actor.company_id, actor.user_id, sku_input, selection=selection
+                )
                 catalog = load(db, actor.company_id)
                 chain = lineage(catalog, catalog[category.id])
-                actual_unit = service.get(db, ProductUnit, actor.company_id, sku.unit_id)
+                actual_unit = selection.units[sku.unit_id]
+                assert sku.tax_version_id is not None
+                tax = selection.versions[sku.tax_version_id]
                 normalized_sku = sku_input.model_copy(
                     update={
                         "unit_id": sku.unit_id,
                         "default_tax_rate": sku.default_tax_rate,
+                        "tax_code": tax.code,
                         "tracking_mode": sku.tracking_mode,
                     }
                 ).model_dump(mode="json")
@@ -414,8 +424,8 @@ def process(
                     "input": normalized_sku,
                     "source_row": number,
                     **(
-                        {"template_version": TEMPLATE_VERSION}
-                        if columns == VERSIONED_COLUMNS
+                        {"template_version": values["template_version"]}
+                        if columns != COLUMNS
                         else {}
                     ),
                     "spu_id": str(spu.id),
@@ -427,6 +437,7 @@ def process(
                     ],
                     "brand": [str(brand.id), brand.version_no],
                     "unit": [str(actual_unit.id), actual_unit.version_no],
+                    "tax": [str(tax.id), tax.version_no],
                 }
             if mpn_key is not None:
                 known_mpns.add(mpn_key)
@@ -453,6 +464,8 @@ def process(
                 and exc.code == ErrorCode.PRODUCT_ATTRIBUTES_INVALID
             ):
                 field = "attributes"
+            if isinstance(exc, FinalFailure) and exc.code == ErrorCode.TAX_RATE_UNAVAILABLE:
+                field = "default_tax_rate"
             if isinstance(exc, FinalFailure) and exc.code in {
                 ErrorCode.CONFLICT,
                 ErrorCode.PRODUCT_CODE_CONFLICT,
@@ -929,10 +942,17 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
         spu = service.get(tx, ProductSPU, actor.company_id, id)
         if not spu.approved_at or not spu.approved_by or not spu.is_active:
             raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
+    selection = rates.Selection(tx, actor.company_id)
     for row in eligible_rows:
         sku = service.create_sku(
-            tx, actor.company_id, batch.submitted_by, SKUCreate.model_validate(row["input"])
+            tx,
+            actor.company_id,
+            batch.submitted_by,
+            SKUCreate.model_validate(row["input"]),
+            selection=selection,
         )
+        if str(sku.tax_version_id) != row["tax"][0]:
+            raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
         audit(
             tx, request, actor, "product_sku", sku.id, "created", metadata={"related_id": batch.id}
         )
