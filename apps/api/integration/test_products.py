@@ -39,11 +39,33 @@ def catalog(monkeypatch, auth_env):  # noqa: F811
         company = create_company(db)
         maker, _, maker_headers = create_user(db, company, verified=True)
         reviewer, _, reviewer_headers = create_user(db, company, verified=True)
+        from datetime import UTC, date, datetime
+
+        from yihe_api.products.models import TaxVersion
+
+        for rate in ("0.10", "0.12", "0.13"):
+            db.add(
+                TaxVersion(
+                    company_id=company,
+                    code="TEST" + rate,
+                    name="Synthetic",
+                    rate=rate,
+                    starts=date(2020, 1, 1),
+                    created_by=maker.id,
+                    updated_by=reviewer.id,
+                    approved_by=reviewer.id,
+                    approved_at=datetime.now(UTC),
+                    status="PUBLISHED",
+                    reason="fixture",
+                )
+            )
         for user, keys in (
             (
                 maker,
                 [
                     "product.view",
+                    "tax_rate.manage",
+                    "tax_rate.approve",
                     "product.create",
                     "product.edit",
                     "product.disable",
@@ -64,6 +86,7 @@ def catalog(monkeypatch, auth_env):  # noqa: F811
                 [
                     "product.view",
                     "product.tracking_mode.approve",
+                    "tax_rate.approve",
                     "product.catalog.approve",
                     "product.import.approve",
                 ],
@@ -646,7 +669,7 @@ def test_import_template_version_pagination_and_error_download(catalog):
     client, maker, reviewer = catalog
     _, category, _ = model(catalog, "serial")
     template = client.get(f"{IMPORT}/templates/{category}", headers=maker, params={"format": "csv"})
-    assert template.headers["X-Template-Version"] == "1"
+    assert template.headers["X-Template-Version"] == "2"
     assert (
         next(csv.reader(StringIO(template.content.decode("utf-8-sig"))))[-1] == "template_version"
     )

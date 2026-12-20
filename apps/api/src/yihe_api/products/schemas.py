@@ -62,6 +62,7 @@ class SKUCreate(Input):
     approved_name_cn: Name
     approved_name_en: Name | None = None
     unit_id: UUID | None = None
+    tax_code: Code32 | None = None
     default_tax_rate: TaxRate | None = None
     tracking_mode: TrackingMode | None = None
     attributes: dict[str, Any] = Field(default_factory=dict)
@@ -90,6 +91,7 @@ class TrackingApproval(ProductVersion):
 
 
 class CategoryDefaults(ProductVersion):
+    tax_code: Code32 | None = None
     unit_id: UUID | None
     tax_rate: TaxRate | None
     tracking_mode: TrackingMode | None

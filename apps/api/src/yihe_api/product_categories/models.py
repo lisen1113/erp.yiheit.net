@@ -48,6 +48,11 @@ class ProductCategory(IdentityMixin, CompanyScopeMixin, AuditMixin, SoftDeleteMi
             ["product_unit.company_id", "product_unit.id"],
             ondelete="RESTRICT",
         ),
+        ForeignKeyConstraint(
+            ["company_id", "tax_version_id"],
+            ["tax_rate_version.company_id", "tax_rate_version.id"],
+            ondelete="RESTRICT",
+        ),
         CheckConstraint("default_tax_rate BETWEEN 0 AND 1", name="default_tax_rate"),
         CheckConstraint(
             "default_tracking_mode IN ('quantity', 'serial', 'batch', 'non_stock')",
@@ -73,5 +78,6 @@ class ProductCategory(IdentityMixin, CompanyScopeMixin, AuditMixin, SoftDeleteMi
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=true())
     is_synthetic: Mapped[bool] = mapped_column(Boolean, server_default=false())
     default_unit_id: Mapped[UUID | None]
+    tax_version_id: Mapped[UUID | None]
     default_tax_rate: Mapped[Decimal | None] = mapped_column(TAX_RATE)
     default_tracking_mode: Mapped[str | None] = mapped_column(String(20))

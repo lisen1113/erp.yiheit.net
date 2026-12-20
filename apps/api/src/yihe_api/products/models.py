@@ -1,6 +1,6 @@
 """Standard product master data, without inventory or trading facts."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -97,6 +97,7 @@ class ProductSKU(ProductMaster, Base):
         ),
         reference("brand_id", "product_brand"),
         reference("unit_id", "product_unit"),
+        reference("tax_version_id", "tax_rate_version"),
         CheckConstraint(MODE_CHECK, name="tracking_mode"),
         CheckConstraint("default_tax_rate BETWEEN 0 AND 1", name="default_tax_rate"),
         Index("ix_product_sku_attributes", "attributes", postgresql_using="gin"),
@@ -119,6 +120,7 @@ class ProductSKU(ProductMaster, Base):
     approved_name_cn: Mapped[str] = mapped_column(String(200))
     approved_name_en: Mapped[str | None] = mapped_column(String(200))
     unit_id: Mapped[UUID]
+    tax_version_id: Mapped[UUID | None]
     default_tax_rate: Mapped[Decimal] = mapped_column(TAX_RATE, server_default=text("0.13"))
     tracking_mode: Mapped[str] = mapped_column(String(20), server_default="quantity", index=True)
     attributes: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
@@ -211,3 +213,20 @@ class ProductImportBatch(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
     committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejection_reason: Mapped[str | None] = mapped_column(String(500))
     failure_code: Mapped[str | None] = mapped_column(String(64))
+
+
+class TaxVersion(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
+    __tablename__ = "tax_rate_version"
+    __table_args__ = (UniqueConstraint("company_id", "id"),)
+    code: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(100))
+    rate: Mapped[Decimal] = mapped_column(TAX_RATE)
+    starts: Mapped[date]
+    ends: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(16))
+    approved_by: Mapped[UUID | None]
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    close_by: Mapped[UUID | None]
+    close_reason: Mapped[str | None] = mapped_column(String(200))
+    close_on: Mapped[date | None]
+    reason: Mapped[str] = mapped_column(String(250))
