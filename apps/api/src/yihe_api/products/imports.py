@@ -35,6 +35,7 @@ from yihe_api.master_data.router import Idempotency
 from yihe_api.product_categories.imports import Preview, actor_for, decode
 from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_categories.router import lineage, load, rules
+from yihe_api.product_dedup.models import ProductAlias
 from yihe_api.product_dedup.service import candidates, normalized
 from yihe_api.products import rates, service
 from yihe_api.products.models import (
@@ -46,7 +47,7 @@ from yihe_api.products.models import (
     ProductUnit,
 )
 from yihe_api.products.router import audit, execute, require
-from yihe_api.products.schemas import SKUCreate, SPUCreate, code
+from yihe_api.products.schemas import DirectoryCreate, SKUCreate, SKUUpdate, SPUCreate, code
 from yihe_api.rbac.policy import Principal, assert_separation_of_duties
 from yihe_api.rbac.router import Current
 
@@ -76,9 +77,18 @@ COLUMNS = (
 )
 
 
-TEMPLATE_VERSION = "2"
+TEMPLATE_VERSION = "3"
 V1_COLUMNS = (*COLUMNS, "template_version")
-VERSIONED_COLUMNS = (*COLUMNS, "tax_code", "template_version")
+V2_COLUMNS = (*COLUMNS, "tax_code", "template_version")
+VERSIONED_COLUMNS = (
+    *COLUMNS,
+    "tax_code",
+    "operation",
+    "version_no",
+    "historical_aliases",
+    "new_brand_name",
+    "template_version",
+)
 
 
 @router.get("/templates/{category_id}", operation_id="downloadProductTemplate")
@@ -136,6 +146,141 @@ class ProductPreview(Preview):
     normalized_payload_hash: str | None = None
 
 
+def warnings_for(
+    cn: str, en: str | None, attributes: dict[str, Any], schema: dict[str, Any]
+) -> list[str]:
+    warnings = [] if en and en.strip() else ["英文名称缺失"]
+    for label, name in (("中文", cn), ("英文", en)):
+        if name and len(name) >= 180:
+            warnings.append(label + "名称已达到上限的90%")
+    for key in sorted(schema.get("recommended", [])):
+        if attributes.get(key) in (None, "", []):
+            warnings.append("缺少建议属性：" + key)
+    return warnings
+
+
+def aliases_for(raw: str) -> list[str]:
+    aliases: dict[str, str] = {}
+    for item in raw.replace("；", ";").replace("|", ";").split(";"):
+        item = item.strip()
+        if item:
+            key = normalized(item)
+            if not key or max(len(key), len(item)) > 255:
+                raise ValueError("Invalid alias")
+            aliases.setdefault(key, item)
+    return list(aliases.values())
+
+
+def add_brand(db: Session, company: UUID, user: UUID, document: dict[str, Any]) -> ProductBrand:
+    data = DirectoryCreate.model_validate(document)
+    brand = ProductBrand(
+        id=uuid5(company, "import-brand:" + data.code),
+        company_id=company,
+        created_by=user,
+        updated_by=user,
+        **data.model_dump(),
+    )
+    db.add(brand)
+    service.flush(db)
+    return brand
+
+
+def update_plan(
+    db: Session, company: UUID, values: dict[str, str], number: int, aliases: list[str]
+) -> dict[str, Any]:
+    allowed = {
+        "operation",
+        "version_no",
+        "sku_no",
+        "approved_name_cn",
+        "approved_name_en",
+        "spec_name",
+        "attributes",
+        "historical_aliases",
+        "template_version",
+    }
+    if any(v and k not in allowed for k, v in values.items()):
+        raise ValueError("Non-editable field")
+    sku = db.scalar(
+        select(ProductSKU).where(
+            ProductSKU.company_id == company,
+            ProductSKU.sku_no == code(values.get("sku_no")),
+            ProductSKU.is_deleted.is_(False),
+        )
+    )
+    if not sku or sku.status != "ACTIVE" or not (sku.is_active or sku.import_draft):
+        raise FinalFailure(ErrorCode.CONFLICT)
+    if str(sku.version_no) != values.get("version_no"):
+        raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+    spu = service.get(db, ProductSPU, company, sku.spu_id)
+    brand = service.get(db, ProductBrand, company, sku.brand_id)
+    if not spu.is_active or not spu.approved_at or not brand.is_active:
+        raise FinalFailure(ErrorCode.CONFLICT)
+    category = service.availability(db, company, spu.category_id)
+    chain = lineage(load(db, company), category)
+    schema = rules(chain)
+    patch = SKUUpdate.model_validate(
+        dict(
+            version_no=sku.version_no,
+            approved_name_cn=values.get("approved_name_cn") or sku.approved_name_cn,
+            approved_name_en=values.get("approved_name_en") or sku.approved_name_en,
+            spec_name=values.get("spec_name") or sku.spec_name,
+            attributes=json.loads(values["attributes"])
+            if values.get("attributes")
+            else sku.attributes,
+        )
+    )
+    if len(json.dumps(patch.attributes, allow_nan=False).encode()) > 16384:
+        raise ValueError("Attributes too large")
+    service.ensure_sku_attributes(db, company, category, patch.attributes)
+    warnings = warnings_for(
+        patch.approved_name_cn, patch.approved_name_en, patch.attributes, schema
+    )
+    if warnings and sku.is_active:
+        raise FinalFailure(ErrorCode.CONFLICT)
+    return {
+        "operation": "UPDATE",
+        "sku_id": str(sku.id),
+        "source_row": number,
+        "aliases": aliases,
+        "warnings": warnings,
+        "input": {
+            "sku_no": sku.sku_no,
+            **patch.model_dump(
+                mode="json",
+                include={
+                    "version_no",
+                    "approved_name_cn",
+                    "approved_name_en",
+                    "spec_name",
+                    "attributes",
+                },
+            ),
+        },
+        "brand": [str(brand.id), brand.version_no],
+        "unit": [str(sku.unit_id)],
+        "spu_id": str(spu.id),
+        "spu_version": spu.version_no,
+        "schema": digest(schema),
+    }
+
+
+def apply_update(tx: Session, actor: Actor, row: dict[str, Any]) -> ProductSKU:
+    sku = service.get(tx, ProductSKU, actor.company_id, UUID(row["sku_id"]), lock=True)
+    data = row["input"]
+    if sku.version_no != data["version_no"] or sku.status != "ACTIVE":
+        raise FinalFailure(ErrorCode.VERSION_CONFLICT)
+    for key in ("approved_name_cn", "approved_name_en", "spec_name", "attributes"):
+        setattr(sku, key, data[key])
+    if sku.import_draft and not row["warnings"]:
+        rates.ensure_unit(tx, actor.company_id, sku.unit_id)
+        sku.import_draft = False
+        sku.is_active = True
+    sku.updated_by = actor.user_id
+    sku.version_no += 1
+    return sku
+
+
 def process(
     db: Session, actor: Actor, format: Format, data: bytes
 ) -> tuple[ProductPreview, dict[str, Any]]:
@@ -163,7 +308,7 @@ def process(
         )
         return report, plan
     columns = tuple(rows[0][1]) if rows else ()
-    if columns not in (COLUMNS, V1_COLUMNS, VERSIONED_COLUMNS) or (rows and rows[0][2]):
+    if columns not in (COLUMNS, V1_COLUMNS, V2_COLUMNS, VERSIONED_COLUMNS) or (rows and rows[0][2]):
         report.errors.append(
             ImportIssue(
                 row=1, field="file", code="INVALID_HEADER", message="请使用标准商品主数据模板"
@@ -207,6 +352,21 @@ def process(
         )
         if mpn
     }
+    serial = 0
+    seen: set[str] = set()
+    if columns == VERSIONED_COLUMNS:
+        serial = max(
+            (
+                int(no[4:])
+                for no in db.scalars(
+                    select(ProductSKU.sku_no).where(
+                        ProductSKU.company_id == actor.company_id,
+                        ProductSKU.sku_no.op("~")("^SKU-[0-9]{8}$"),
+                    )
+                )
+            ),
+            default=0,
+        )
     for number, cells, formulas in rows[1:]:
         oversized = next(
             (
@@ -237,18 +397,43 @@ def process(
                 for k, v in zip(columns, cells, strict=False)
             }
             if columns != COLUMNS and values.get("template_version") != (
-                "1" if columns == V1_COLUMNS else TEMPLATE_VERSION
+                "1" if columns == V1_COLUMNS else "2" if columns == V2_COLUMNS else TEMPLATE_VERSION
             ):
                 report.errors.append(
                     ImportIssue(
                         row=number,
                         field="template_version",
                         code="TEMPLATE_VERSION_UNSUPPORTED",
-                        message="旧版模板填写 1，含税率编码的新版模板填写 2。",
+                        message="请按表头填写版本 1、2 或 3，含 operation 的模板填写 3。",
                     )
                 )
                 continue
             with db.begin_nested():
+                field = "historical_aliases"
+                aliases = aliases_for(values.get(field, ""))
+                field = "operation"
+                operation = values.get(field, "CREATE")
+                if operation not in {"CREATE", "UPDATE"}:
+                    raise ValueError("Unknown operation")
+                if columns == VERSIONED_COLUMNS:
+                    if operation == "CREATE" and not values.get("sku_no"):
+                        serial += 1
+                        if serial > 99999999:
+                            raise ValueError("Number exhausted")
+                        values["sku_no"] = f"SKU-{serial:08d}"
+                    field = "sku_no"
+                    key = str(code(values.get(field)))
+                    if key in seen:
+                        raise FinalFailure(ErrorCode.PRODUCT_CODE_CONFLICT)
+                    seen.add(key)
+                    if operation == "UPDATE":
+                        field = "version_no"
+                        update = update_plan(db, actor.company_id, values, number, aliases)
+                        plan["skus"].append(update)
+                        report.updates += 1
+                        continue
+                    if values.get("version_no"):
+                        raise ValueError("Unexpected version")
                 field = "category_code"
                 category = db.scalar(
                     select(ProductCategory).where(
@@ -268,8 +453,18 @@ def process(
                         ProductBrand.is_deleted.is_(False),
                     )
                 )
+                proposal = values.get("new_brand_name")
                 if brand is None:
-                    raise ValueError("Unknown brand")
+                    if not proposal:
+                        raise ValueError("Unknown brand")
+                    document = DirectoryCreate(
+                        code=str(code(values.get(field))), name=proposal
+                    ).model_dump()
+                    brand = add_brand(db, actor.company_id, actor.user_id, document)
+                elif proposal and (
+                    str(brand.id) not in plan.get("brands", {}) or brand.name != proposal
+                ):
+                    raise FinalFailure(ErrorCode.CONFLICT)
                 field = "spu_no"
                 spu_data = SPUCreate(
                     spu_no=values.get("spu_no", ""),
@@ -422,6 +617,12 @@ def process(
                         else {}
                     ),
                     "input": normalized_sku,
+                    "warnings": warnings_for(
+                        sku.approved_name_cn, sku.approved_name_en, sku.attributes, rules(chain)
+                    ),
+                    "aliases": aliases,
+                    "new_brand_name": proposal
+                    or plan.get("brands", {}).get(str(brand.id), {}).get("name"),
                     "source_row": number,
                     **(
                         {"template_version": values["template_version"]}
@@ -438,6 +639,11 @@ def process(
                     "brand": [str(brand.id), brand.version_no],
                     "unit": [str(actual_unit.id), actual_unit.version_no],
                     "tax": [str(tax.id), tax.version_no],
+                }
+            if proposal:
+                plan.setdefault("brands", {})[str(brand.id)] = {
+                    "code": brand.code,
+                    "name": brand.name,
                 }
             if mpn_key is not None:
                 known_mpns.add(mpn_key)
@@ -480,7 +686,7 @@ def process(
                     message="数据无效、引用不存在或与现有记录冲突",
                 )
             )
-    if not report.creates and not report.errors:
+    if not report.creates and not report.updates and not report.errors:
         report.errors.append(
             ImportIssue(row=2, field="file", code="EMPTY_FILE", message="没有商品数据行")
         )
@@ -585,6 +791,8 @@ def preview(
     actor = actor_for(request)
     data = decode(payload, max_file=MAX_IMPORT_FILE)
     result, plan = inspect_upload(db, actor, payload.format, data)
+    if result.updates:
+        require(principal, "edit")
     if result.errors and "issues" not in plan:
         plan["issues"] = [issue.model_dump() for issue in result.errors]
     source_hash = hashlib.sha256(data).hexdigest()
@@ -601,11 +809,11 @@ def preview(
         normalized_payload=plan,
         created_by=actor.user_id,
         updated_by=actor.user_id,
-        row_count=result.creates + len({issue.row for issue in result.errors}),
+        row_count=result.creates + result.updates + len({issue.row for issue in result.errors}),
         status="FAILED" if result.errors else "PREVIEWED",
         failure_code="VALIDATION_ERROR" if result.errors else None,
         spu_count=result.new_spus,
-        sku_count=result.creates,
+        sku_count=result.creates + result.updates,
         existing_spu_sku_count=result.existing_spu_skus,
     )
     db.add(batch)
@@ -681,7 +889,10 @@ def detail(id: UUID, db: DB, principal: Current) -> dict[str, Any]:
     pending = sum(bool(row.get("candidates")) for row in plan["skus"])
     return {
         **summary(batch),
-        "passed_count": len(plan["skus"]) - pending,
+        "passed_count": sum(
+            not row.get("warnings") and not row.get("candidates") for row in plan["skus"]
+        ),
+        "warning_count": sum(bool(row.get("warnings")) for row in plan["skus"]),
         "failed_count": len({issue["row"] for issue in plan.get("issues", [])}),
         "review_count": pending,
     }
@@ -813,6 +1024,8 @@ def transition(
         verify(batch, payload)
         now = datetime.now(UTC)
         if action == "submit":
+            if any(item.get("operation") == "UPDATE" for item in batch.normalized_payload["skus"]):
+                require(principal, "edit")
             if batch.status != "PREVIEWED" or batch.created_by != actor.user_id:
                 raise FinalFailure(ErrorCode.CONFLICT)
             batch.status, batch.submitted_by, batch.submitted_at = "SUBMITTED", actor.user_id, now
@@ -880,8 +1093,20 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
     # Freeze the catalog hierarchy and lock referenced directory/SPU records before revalidation.
     load(tx, actor.company_id, lock=True)
     plan = batch.normalized_payload
+    rates.lock_company(tx, actor.company_id)
+    for sku_id in sorted(
+        UUID(row["sku_id"]) for row in plan["skus"] if row.get("operation") == "UPDATE"
+    ):
+        service.get(tx, ProductSKU, actor.company_id, sku_id, lock=True)
     for model, ids in (
-        (ProductBrand, {UUID(row["brand"][0]) for row in plan["skus"]}),
+        (
+            ProductBrand,
+            {
+                UUID(row["brand"][0])
+                for row in plan["skus"]
+                if row["brand"][0] not in plan.get("brands", {})
+            },
+        ),
         (ProductUnit, {UUID(row["unit"][0]) for row in plan["skus"]}),
         (
             ProductSPU,
@@ -923,6 +1148,18 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
                 continue
         eligible_rows.append(row)
     selected_spus = {row["spu_id"] for row in eligible_rows}
+    for brand_id, proposal in plan.get("brands", {}).items():
+        if any(row["brand"][0] == brand_id for row in eligible_rows):
+            brand = add_brand(tx, actor.company_id, batch.submitted_by, proposal)
+            audit(
+                tx,
+                request,
+                actor,
+                "product_brand",
+                brand.id,
+                "created",
+                metadata={"related_id": batch.id},
+            )
     for raw_id, document in plan["spus"].items():
         if raw_id not in selected_spus:
             continue
@@ -944,17 +1181,50 @@ def publish(tx: Session, request: Request, actor: Actor, batch: ProductImportBat
             raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
     selection = rates.Selection(tx, actor.company_id)
     for row in eligible_rows:
-        sku = service.create_sku(
-            tx,
-            actor.company_id,
-            batch.submitted_by,
-            SKUCreate.model_validate(row["input"]),
-            selection=selection,
-        )
-        if str(sku.tax_version_id) != row["tax"][0]:
-            raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
+        updating = row.get("operation") == "UPDATE"
+        if updating:
+            sku = apply_update(tx, actor, row)
+        else:
+            sku = service.create_sku(
+                tx,
+                actor.company_id,
+                batch.submitted_by,
+                SKUCreate.model_validate(row["input"]),
+                selection=selection,
+            )
+            if str(sku.tax_version_id) != row["tax"][0]:
+                raise FinalFailure(ErrorCode.PRODUCT_IMPORT_SNAPSHOT_STALE)
+            if row.get("warnings"):
+                sku.import_draft = True
+                sku.is_active = False
+        for alias in row.get("aliases", []):
+            if not tx.scalar(
+                select(ProductAlias.id).where(
+                    ProductAlias.company_id == actor.company_id,
+                    ProductAlias.sku_id == sku.id,
+                    ProductAlias.alias_type == "HISTORICAL",
+                    ProductAlias.normalized_text == normalized(alias),
+                )
+            ):
+                tx.add(
+                    ProductAlias(
+                        company_id=actor.company_id,
+                        sku_id=sku.id,
+                        alias_type="HISTORICAL",
+                        alias_text=alias,
+                        normalized_text=normalized(alias),
+                        source="IMPORT",
+                    )
+                )
+        service.flush(tx)
         audit(
-            tx, request, actor, "product_sku", sku.id, "created", metadata={"related_id": batch.id}
+            tx,
+            request,
+            actor,
+            "product_sku",
+            sku.id,
+            "updated" if updating else "created",
+            metadata={"related_id": batch.id},
         )
 
 
@@ -967,6 +1237,8 @@ def commit(
 
     def work(tx: Session, actor: Actor) -> Success:
         batch = batch_for(tx, actor.company_id, id, lock=True)
+        if any(item.get("operation") == "UPDATE" for item in batch.normalized_payload["skus"]):
+            require(principal, "edit")
         if batch.status != "APPROVED":
             raise FinalFailure(ErrorCode.CONFLICT)
         verify(batch, payload)

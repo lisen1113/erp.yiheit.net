@@ -100,6 +100,7 @@ class ProductSKU(ProductMaster, Base):
         reference("tax_version_id", "tax_rate_version"),
         CheckConstraint(MODE_CHECK, name="tracking_mode"),
         CheckConstraint("default_tax_rate BETWEEN 0 AND 1", name="default_tax_rate"),
+        CheckConstraint("NOT import_draft OR NOT is_active", name="draft_inactive"),
         Index("ix_product_sku_attributes", "attributes", postgresql_using="gin"),
         reference("redirect_sku_id", "product_sku"),
         CheckConstraint(
@@ -112,6 +113,7 @@ class ProductSKU(ProductMaster, Base):
             name="merge_state",
         ),
     )
+    import_draft: Mapped[bool] = mapped_column(Boolean, server_default=false())
     sku_no: Mapped[str] = mapped_column(String(64))
     spu_id: Mapped[UUID] = mapped_column(index=True)
     brand_id: Mapped[UUID]

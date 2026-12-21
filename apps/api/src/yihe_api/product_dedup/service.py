@@ -17,7 +17,13 @@ from yihe_api.product_categories.router import lineage, load, one, rules
 from yihe_api.product_categories.schema import validate_attributes
 from yihe_api.product_dedup.models import ProductAlias
 from yihe_api.product_descriptions.models import DescriptionSnapshot
-from yihe_api.products.models import LegacyProductMap, ProductBrand, ProductSKU, ProductSPU
+from yihe_api.products.models import (
+    LegacyProductMap,
+    ProductBrand,
+    ProductSKU,
+    ProductSPU,
+    TaxVersion,
+)
 from yihe_api.products.service import get
 from yihe_api.products.tracking import has_persisted_product_transactions, lock_product_sku
 
@@ -218,6 +224,16 @@ def facts(db: Session, sku: ProductSKU) -> dict[Domain, Fact]:
     return result
 
 
+def tax_blocker(source: TaxVersion | None, target: TaxVersion | None) -> str | None:
+    if source is None or target is None:
+        return "TAX_SOURCE_UNVERIFIED"
+    if source.code != target.code:
+        return "TAX_CODE_DIFFERENT"
+    if source.rate != target.rate:
+        return "TAX_RATE_DIFFERENT"
+    return None
+
+
 def analyze(
     db: Session, company: UUID, source_id: UUID, target_id: UUID
 ) -> tuple[Impact, ProductSKU, ProductSKU]:
@@ -245,6 +261,22 @@ def analyze(
     for key in ("brand", "tracking_mode", "unit", "tax_rate", "product_type"):
         if key in diff:
             blockers.append(f"{key.upper()}_DIFFERENT")
+    versions = {
+        v.id: v
+        for v in db.scalars(
+            select(TaxVersion).where(
+                TaxVersion.company_id == company,
+                TaxVersion.id.in_([source.tax_version_id, target.tax_version_id]),
+            )
+        )
+    }
+    left = versions.get(source.tax_version_id) if source.tax_version_id else None
+    right = versions.get(target.tax_version_id) if target.tax_version_id else None
+    issue = tax_blocker(left, right)
+    if issue and issue not in blockers:
+        blockers.append(issue)
+    if issue == "TAX_CODE_DIFFERENT":
+        diff.append("tax_code")
     if "mpn" in diff and source.manufacturer_part_no and target.manufacturer_part_no:
         blockers.append("MPN_DIFFERENT")
     if any(key in diff for key in ("model", "category")) or any(
@@ -309,6 +341,7 @@ def analyze(
     impact.fingerprint = digest(
         {
             **impact.model_dump(mode="json", exclude={"fingerprint"}),
+            "tax_versions": [str(source.tax_version_id), str(target.tax_version_id)],
             "source_attributes": source.attributes,
             "target_attributes": target.attributes,
             "models": [a.version_no, b.version_no],

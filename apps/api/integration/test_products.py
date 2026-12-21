@@ -254,6 +254,7 @@ def product_file(count=1, *, existing=False):
                 "spu_name": "合成型号" if existing else code,
                 "sku_no": f"IMPORT-{index}",
                 "approved_name_cn": "合成导入配置",
+                "approved_name_en": "Synthetic",
                 "spec_name": "合成规格",
                 "attributes": '{"capacity":3}',
             }
@@ -669,7 +670,7 @@ def test_import_template_version_pagination_and_error_download(catalog):
     client, maker, reviewer = catalog
     _, category, _ = model(catalog, "serial")
     template = client.get(f"{IMPORT}/templates/{category}", headers=maker, params={"format": "csv"})
-    assert template.headers["X-Template-Version"] == "2"
+    assert template.headers["X-Template-Version"] == "3"
     assert (
         next(csv.reader(StringIO(template.content.decode("utf-8-sig"))))[-1] == "template_version"
     )
@@ -789,3 +790,77 @@ def test_excel_import_matches_csv_and_commits(catalog):
     assert batch_action(client, maker, batch, "commit", 3).status_code == 200
     persisted = client.get(ROOT + "/skus", headers=maker).json()
     assert {row["sku_no"] for row in persisted} == {f"IMPORT-{i}" for i in range(24)}
+
+
+def test_v3_review_draft_update_and_alias(catalog):
+    from sqlalchemy import select
+    from yihe_api.auth.router import session_factory
+    from yihe_api.product_dedup.models import ProductAlias
+    from yihe_api.products.imports import VERSIONED_COLUMNS
+    from yihe_api.products.models import ProductBrand, ProductSKU
+
+    client, maker, reviewer = catalog
+    model(catalog, "serial")
+
+    def inspect_row(**values):
+        output = StringIO()
+        writer = csv.DictWriter(output, fieldnames=VERSIONED_COLUMNS)
+        writer.writeheader()
+        writer.writerow({"template_version": "3", **values})
+        return upload(client, maker, output.getvalue().encode())
+
+    def commit_row(result):
+        assert not result["errors"], result
+        batch = result["batch_id"]
+        for user, action, version in [
+            (maker, "submit", 1),
+            (reviewer, "approve", 2),
+            (maker, "commit", 3),
+        ]:
+            response = batch_action(client, user, batch, action, version)
+            assert response.status_code == 200, response.text
+
+    data = next(csv.DictReader(StringIO(product_file().decode())))
+    data.update(
+        operation="CREATE",
+        sku_no="",
+        approved_name_en="",
+        brand_code="SYNNEW",
+        new_brand_name="Synthetic New",
+    )
+    result = inspect_row(**data)
+    with session_factory().begin() as db:
+        assert not db.scalar(select(ProductBrand).where(ProductBrand.code == "SYNNEW"))
+    commit_row(result)
+    query = select(ProductSKU).where(ProductSKU.sku_no == "SKU-00000001")
+    with session_factory().begin() as db:
+        sku = db.scalar(query)
+        assert sku.import_draft and not sku.is_active
+        version = sku.version_no
+        sku_id = sku.id
+    assert (
+        write(
+            client, maker, "POST", f"{ROOT}/skus/{sku_id}/enable", {"version_no": version}
+        ).status_code
+        == 409
+    )
+    change = dict(
+        operation="UPDATE",
+        sku_no="SKU-00000001",
+        version_no=str(version),
+        approved_name_en="Reviewed",
+        historical_aliases="Old A;Old B",
+    )
+    assert inspect_row(**change, tracking_mode="batch")["errors"]
+    commit_row(inspect_row(**change))
+    assert inspect_row(**change)["errors"]
+    with session_factory().begin() as db:
+        sku = db.scalar(query)
+        assert sku.id == sku_id and sku.is_active and not sku.import_draft
+        next_version = sku.version_no
+        assert sku.approved_name_en == "Reviewed"
+        assert set(
+            db.scalars(select(ProductAlias.alias_text).where(ProductAlias.sku_id == sku.id))
+        ) == {"Old A", "Old B"}
+    change.update(version_no=str(next_version), approved_name_en="X" * 180)
+    assert inspect_row(**change)["errors"]

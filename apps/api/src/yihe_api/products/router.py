@@ -375,6 +375,8 @@ def set_active(
         if isinstance(row, ProductSKU):
             require_unmerged(row)
             if action == "enable":
+                if row.import_draft:
+                    raise FinalFailure(ErrorCode.CONFLICT)
                 rates.ensure_unit(tx, actor.company_id, row.unit_id)
         row.is_active = action == "enable"
         stamp(row, actor)
