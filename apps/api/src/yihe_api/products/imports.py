@@ -889,7 +889,10 @@ def detail(id: UUID, db: DB, principal: Current) -> dict[str, Any]:
     pending = sum(bool(row.get("candidates")) for row in plan["skus"])
     return {
         **summary(batch),
-        "passed_count": len(plan["skus"]) - pending,
+        "passed_count": sum(
+            not row.get("warnings") and not row.get("candidates") for row in plan["skus"]
+        ),
+        "warning_count": sum(bool(row.get("warnings")) for row in plan["skus"]),
         "failed_count": len({issue["row"] for issue in plan.get("issues", [])}),
         "review_count": pending,
     }
@@ -1021,6 +1024,8 @@ def transition(
         verify(batch, payload)
         now = datetime.now(UTC)
         if action == "submit":
+            if any(item.get("operation") == "UPDATE" for item in batch.normalized_payload["skus"]):
+                require(principal, "edit")
             if batch.status != "PREVIEWED" or batch.created_by != actor.user_id:
                 raise FinalFailure(ErrorCode.CONFLICT)
             batch.status, batch.submitted_by, batch.submitted_at = "SUBMITTED", actor.user_id, now

@@ -13,9 +13,9 @@ type Category = {
   is_active: boolean; sort_order: number; description?: string | null; attribute_schema: Schema;
 };
 type Rule = { type: string; title?: string; description?: string; [key: string]: unknown };
-type Schema = { type?: string; properties?: Record<string, Rule>; required?: string[]; additionalProperties?: boolean };
+type Schema = { type?: string; properties?: Record<string, Rule>; required?: string[]; recommended?: string[]; additionalProperties?: boolean };
 type Preview = { creates: number; updates: number; conflicts: number; preview_token?: string; errors: { row: number; field: string; message: string }[] };
-type Row = { name: string; type: string; title?: string; description?: string; required?: boolean; settings?: string };
+type Row = { name: string; type: string; title?: string; description?: string; required?: boolean; recommended?: boolean; settings?: string };
 type Editor = { code: string; name: string; sort_order: number; description?: string; parent_id?: string | null; rules?: Row[]; additional?: boolean };
 type Grants = components["schemas"]["EffectivePermissions"];
 const endpoint = "/api/v1/product-categories";
@@ -25,6 +25,7 @@ const ruleSettings = ["default", "enum", "minimum", "maximum", "minLength", "max
 function design(values: Editor): Schema {
   const properties: Record<string, Rule> = {};
   const required: string[] = [];
+  const recommended: string[] = [];
   for (const row of values.rules ?? []) {
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(row.name) || Object.hasOwn(properties, row.name)) {
       throw new Error("属性键必须是唯一的小写英文技术标识。");
@@ -37,8 +38,9 @@ function design(values: Editor): Schema {
     properties[row.name] = { ...settings, type: row.type, ...(row.title ? { title: row.title } : {}),
       ...(row.description ? { description: row.description } : {}) };
     if (row.required) required.push(row.name);
+    if (row.recommended) recommended.push(row.name);
   }
-  return { type: "object", properties, required, additionalProperties: values.additional ?? false };
+  return { type: "object", properties, required, ...(recommended.length ? { recommended } : {}), additionalProperties: values.additional ?? false };
 }
 
 function tree(rows: Category[], parent: string | null): DataNode[] {
@@ -150,6 +152,7 @@ export default function ProductCategories() {
       rules: Object.entries(row?.attribute_schema.properties ?? {}).map(([name, rule]) => ({
         name, type: rule.type, title: rule.title, description: rule.description,
         required: row?.attribute_schema.required?.includes(name),
+        recommended: row?.attribute_schema.recommended?.includes(name),
         settings: JSON.stringify(Object.fromEntries(Object.entries(rule).filter(([key]) => ruleSettings.includes(key)))),
       })),
     });
@@ -332,6 +335,7 @@ export default function ProductCategories() {
                   <Select options={supported.map(value => ({ value }))} />
                 </Form.Item>
                 <Form.Item name={[field.name, "required"]} valuePropName="checked"><Checkbox>必填</Checkbox></Form.Item>
+                <Form.Item name={[field.name, "recommended"]} valuePropName="checked"><Checkbox>建议填写（缺失时导入仅存草稿）</Checkbox></Form.Item>
                 <Form.Item name={[field.name, "description"]} label="描述"><Input /></Form.Item>
                 <Form.Item name={[field.name, "settings"]} label="默认值、枚举、范围、长度、正则及数组设置">
                   <Input.TextArea placeholder={'{"minimum": 1, "default": 2}'} />

@@ -21,7 +21,7 @@
 | 联系人 T028 | 客户下新增、编辑、设置主联系人 | 停用清主标记、恢复不递补 | 同名且同非空电话或邮箱；并发主联系人唯一 | CSV/XLSX 整批原子 | 跟随客户、人员和部门，重放与审计 | 自动 customers: contact_primary、contact_database、contact_import、contacts_follow |
 | 供应商 T014 | 复用客户主体，采购负责人独立 | 停用及重新启用 | 供应商编号并发冲突 | CSV/XLSX，坏行隔离 | 公司范围、交接授权、银行脱敏 | 自动 suppliers: existing_customer、supplier_number、handover；supplier_import |
 | 分类 T015、T021 | 树、继承、Schema 和影响预览 | 已用或历史未知时保护 | 循环、同级名称、并发移动与版本 | Excel/CSV 预览再提交 | 拒绝审计与故障可见 | 自动 product_categories: tree_cycle、concurrent_create、disable_rejection、xlsx_preview；合成历史来源 |
-| 品牌、SPU T016 | 品牌目录与 SPU 新建、编辑、审批 | SPU 停启，品牌引用要求有效 | 公司编码、SPU 版本 | 既有品牌，SPU 先独立审核；待定 03 | 建档与审核分离 | 自动 products: defaults_and_dynamic、frozen_import；核对 products/router.py 与 imports.py |
+| 品牌、SPU T016 | 品牌目录与 SPU 新建、编辑、审批 | SPU 停启，品牌引用要求有效 | 公司编码、SPU 版本 | 既有品牌，SPU 先独立审核；v3 新品牌随批独立审批 | 建档与审核分离 | 自动 products: defaults_and_dynamic、frozen_import；核对 products/router.py 与 imports.py |
 | SKU T016、T023、T024 | 四模式、属性、合并预览与重定向 | MERGED 仅历史使用，UNKNOWN 阻断 | 编码、品牌内 MPN、末行冲突整批回滚 | 兼容旧版，v3 受控更新、警告草稿与独立审批 | 独立批准、拒绝原因、重放 | 自动 products: tracking_guard、last_sku_failure、excel_import、import_requires；sku_merge: unknown_and_stale、controlled_commit。真实合并仍受限，05 税率来源缺失阻断 |
 | 标准描述、旧映射 T016、T022 | 中英文、版本、多个旧编号映射 | 历史描述不追随模板或 SKU，旧映射保留 | 模板发布后不可覆盖 | 旧映射独立接口，不等同正式迁移 | 发布权限、快照审计 | 自动 product_descriptions: template_lifecycle；products: legacy_many；合成原厂料号 |
 | 单位 T029 | 公司内维护、同名提示、影响清单 | 有效分类或 SKU 引用阻止停用 | 规范化编码唯一、重放 | 独立 CSV 只新增 | 商品权限、停用审计 | 自动 unit_tax: unit_reference、fallback_and_unit、directory_import |

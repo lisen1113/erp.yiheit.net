@@ -8,7 +8,7 @@ type FrozenRow = {
   candidates?: { sku_id: string; sku_no: string; reason: string }[];
   source_row?: number;
   row?: number; sku_no?: string; manufacturer_part_no?: string; field?: string; message?: string;
-  input?: { sku_no: string; manufacturer_part_no?: string; approved_name_cn: string };
+  input?: { sku_no: string; manufacturer_part_no?: string; approved_name_cn: string; approved_name_en?: string; spec_name?: string; attributes?: Record<string, unknown>; version_no?: number };
 };
 type Page = { items: FrozenRow[]; total: number };
 
@@ -56,6 +56,7 @@ export function ImportRows({ batchId, headers, onError, decisions, onDecisions, 
           { title: "SKU", render: (_, row) => row.input?.sku_no ?? row.sku_no ?? "" },
           { title: "原厂料号", render: (_, row) => row.input?.manufacturer_part_no ?? row.manufacturer_part_no ?? "—" },
           { title: "名称", render: (_, row) => row.input?.approved_name_cn ?? [row.field, row.message].filter(Boolean).join(" · ") },
+          { title: "规格复核", render: (_, row) => row.input && <details><summary>{row.input.approved_name_en || "英文名待补"} {row.input.version_no && "v"+row.input.version_no}</summary>{row.input.spec_name}<pre>{JSON.stringify(row.input.attributes, null, 2)}</pre></details> },
           { title: "匹配依据", render: (_, row) => row.candidates?.map(candidate =>
             <div key={candidate.sku_id}>{candidate.sku_no} · {candidate.reason}</div>) },
           { title: "独立审核", render: (_, row) => {

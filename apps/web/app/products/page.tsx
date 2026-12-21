@@ -281,7 +281,7 @@ export default function Products() {
           {title: "操作", render: (_, row) => <Button onClick={() => void openBatch(row.id).catch(fail)}>查看批次</Button>},
         ]} />
         {batch && <Card title={`批次 ${String(batch.status)}`}>
-          <Typography.Paragraph>共 {String(batch.row_count)} 行 · 通过 {String(batch.passed_count)} · 失败 {String(batch.failed_count)} · 疑似重复 {String(batch.review_count)}</Typography.Paragraph>
+          <Typography.Paragraph>共 {String(batch.row_count)} 行 · 通过 {String(batch.passed_count)} · 警告草稿 {String(batch.warning_count ?? 0)} · 失败 {String(batch.failed_count)} · 疑似重复 {String(batch.review_count)}</Typography.Paragraph>
           <Typography.Paragraph>文件 SHA-256 {String(batch.source_file_sha256)}</Typography.Paragraph>
           <Typography.Paragraph>新 SPU {String(batch.spu_count)} · 新 SKU {String(batch.sku_count)} · 已有 SPU 下的 SKU {String(batch.existing_spu_sku_count)}</Typography.Paragraph>
           <Typography.Paragraph>提交人 {String(batch.submitted_by ?? "—")} · 审核人 {String(batch.approved_by ?? "—")}</Typography.Paragraph>
@@ -309,10 +309,10 @@ export default function Products() {
         <Table<Row> rowKey="id" dataSource={data[tab] ?? []} columns={[
           {title: "编号", render: (_, row) => String(row.sku_no ?? row.spu_no ?? row.legacy_product_id ?? row.code)},
           {title: "名称", render: (_, row) => String(row.approved_name_cn ?? row.legacy_name ?? row.name)},
-          {title: "模式 / 状态", render: (_, row) => String(row.tracking_mode ?? row.mapping_status ?? (row.is_active ? "启用" : "停用"))},
+          {title: "模式 / 状态", render: (_, row) => row.import_draft === true ? "待复审草稿 · v" + String(row.version_no) : String(row.tracking_mode ?? row.mapping_status ?? (row.is_active ? "启用" : "停用"))},
           {title: "操作", render: (_, row) => <Space wrap>
             {(can("edit") || tab === "legacy-mappings") && <Button onClick={() => open(row)}>{tab === "legacy-mappings" ? "人工审核" : "详情 / 编辑"}</Button>}
-            {can("disable") && ["spus", "skus"].includes(tab) && <Button onClick={() => {
+            {row.import_draft !== true && can("disable") && ["spus", "skus"].includes(tab) && <Button onClick={() => {
               if (window.confirm("确认变更启停状态？")) void write(`${path}/${tab}/${row.id}/${row.is_active ? "disable" : "enable"}`, "POST", {version_no: row.version_no});
             }}>{row.is_active ? "停用" : "启用"}</Button>}
             {tab === "spus" && can("catalog.approve") && !row.approved_at &&
