@@ -399,3 +399,17 @@ def test_brand_and_tracking_block(governance):
     blockers = preview(client, maker, pair)["impact"]["blockers"]
     assert {"BRAND_DIFFERENT", "TRACKING_MODE_DIFFERENT"} <= set(blockers)
     assert base["attributes"] == {"capacity": 2}
+
+
+def test_missing_historical_tax_blocks_even_with_clear_facts(governance, monkeypatch):
+    client, maker, _, pair, _ = governance
+    monkeypatch.setattr(
+        service, "facts", lambda db, sku: dict.fromkeys(service.DOMAINS, "VERIFIED_NONE")
+    )
+    with session_factory().begin() as db:
+        source = db.get(ProductSKU, UUID(str(pair["source_sku_id"])))
+        source.tax_version_id = None
+    result = preview(client, maker, pair)
+    assert "TAX_SOURCE_UNVERIFIED" in result["impact"]["blockers"]
+    payload = {**pair, "preview_id": result["preview_id"], "reason": "synthetic test"}
+    assert write(client, maker, "POST", MERGES, payload).status_code == 409
