@@ -1,6 +1,6 @@
 # T030 · P1 组织与主数据跨模块集成验收及 P2 准备
 
-**阶段结论：待人工验收，不能据 CI 通过宣布 P1 COMPLETE。** T030-01 至 07 均已裁决，见 [T030-02 至 05](open-questions.md#t030-02-第-30-节导入模板适用范围)。本文记录验收范围、证据定位和通过条件。执行结论以 PR 中绑定最终提交的两套 CI 为准。未部署，不连接正式环境。
+**人工验收通过。T030 = COMPLETE，P1 组织与主数据 = COMPLETE。** T030-01 至 07 均已裁决，见 [T030-02 至 07](open-questions.md#t030-02-第-30-节导入模板适用范围)。本文记录验收范围、证据定位和通过条件。执行结论以 PR 中绑定最终提交的两套 CI 为准。未部署，不连接正式环境。
 
 ## 判定口径
 
@@ -51,3 +51,10 @@
 - UPDATE 以 sku_no 和 version_no 定位，仅允许 approved_name_cn、approved_name_en、spec_name、attributes、historical_aliases。空白沿用原值，属性 JSON 整体替换，别名分号分隔，审核后追加检索，不重写迁移事实。
 - 分类 Schema 根级 recommended 列出建议属性键，沿父链合并。缺英文名称、缺建议属性或中英文名达到 180 字时，新增 SKU 仅存停用草稿，阻止直接启用及捕获正式描述。仅经补全、重新预览和独立审核后启用。已启用 SKU 拒绝带警告更新。
 - 迁移 0025_import_draft 在存在待审草稿时拒绝降级。验证见 test_v3_review_draft_update_and_alias、test_recommended_and_length_warnings 和迁移往返。未建立正式英文合同。
+
+
+## 人工签收记录
+
+验收提交 `6d129c523f97ad92e517742640c1525218813f12`，唯一迁移 head 为 `0025_import_draft`。T030-01 至 07 全部 RESOLVED。人工批准合并 PR #32，合并后独立核对 main CI。
+
+[PR](https://github.com/lisen1113/erp.yiheit.net/actions/runs/50835716728) 与 [Push](https://github.com/lisen1113/erp.yiheit.net/actions/runs/50835701116) 各通过 312 项，含 API 116、数据库集成 170、Seed 2、文件 4、前端 19、契约 1。四项跨模块场景均通过。签收范围限于 P1，T011-02 单独跟踪，未授权部署或 P2 编码。
