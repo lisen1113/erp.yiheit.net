@@ -260,6 +260,8 @@ export default function Products() {
         else void loadBatches().catch(fail);
       }} />
       {tab === "import" ? <Card title="标准商品导入">
+        <p>模板版本 3 · operation 填 CREATE 或 UPDATE。新增留空 SKU 编码可自动编号。申请新品牌请填写 brand_code 和 new_brand_name，随批独立审核。</p>
+        <p>更新只填 SKU 编码、version_no、中英文名称、规格及 historical_aliases（分号分隔，仅追加）。空白保留原值。属性 JSON 整体替换。警告行仅存草稿，补全后重新提交审核。</p>
         {can("import") && <Space wrap>
           <Select aria-label="模板分类" options={leaves} value={templateCategory} onChange={setTemplateCategory} />
           <Button disabled={!templateCategory} onClick={() => void template("xlsx")}>下载 Excel 模板</Button>

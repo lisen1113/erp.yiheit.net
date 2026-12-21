@@ -4,6 +4,7 @@ import { apiRequest } from "../../lib/api-client";
 
 export type DuplicateDecision = { row: number; decision: "NEW" | "SKIP" | "REFER"; reason: string };
 type FrozenRow = {
+  operation?: string; warnings?: string[]; aliases?: string[]; new_brand_name?: string;
   candidates?: { sku_id: string; sku_no: string; reason: string }[];
   source_row?: number;
   row?: number; sku_no?: string; manufacturer_part_no?: string; field?: string; message?: string;
@@ -45,12 +46,13 @@ export function ImportRows({ batchId, headers, onError, decisions, onDecisions, 
   return <Space direction="vertical" style={{ width: "100%" }}>
     <Button loading={loading} onClick={() => void loadRows(1)}>查看冻结的标准化商品</Button>
     <Select aria-label="结果筛选" value={filter} disabled={loading} options={[
-      {value: "passed", label: "通过"}, {value: "errors", label: "全部错误"}, {value: "conflicts", label: "冲突"}, {value: "suspected", label: "疑似重复"},
+      {value: "passed", label: "预览与草稿"}, {value: "errors", label: "全部错误"}, {value: "conflicts", label: "冲突"}, {value: "suspected", label: "疑似重复"},
     ]} onChange={value => { setFilter(value); void loadRows(1, value); }} />
     {result && <>
       <Table<FrozenRow> rowKey={(row, index) => String(index) + String(row.source_row ?? row.row ?? "")} dataSource={result.items}
         pagination={false} loading={loading} columns={[
           { title: "Excel 行号", render: (_, row) => row.source_row ?? row.row ?? "—" },
+          { title: "审核内容", render: (_, row) => row.input ? [row.operation ?? "CREATE", row.new_brand_name && "待审品牌 "+row.new_brand_name, ...(row.aliases ?? []), ...(row.warnings ?? []).map(w=>"仅存草稿 · "+w)].filter(Boolean).join(" / ") : "—" },
           { title: "SKU", render: (_, row) => row.input?.sku_no ?? row.sku_no ?? "" },
           { title: "原厂料号", render: (_, row) => row.input?.manufacturer_part_no ?? row.manufacturer_part_no ?? "—" },
           { title: "名称", render: (_, row) => row.input?.approved_name_cn ?? [row.field, row.message].filter(Boolean).join(" · ") },

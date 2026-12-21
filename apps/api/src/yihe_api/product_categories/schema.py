@@ -111,6 +111,7 @@ def validate_schema(schema: Schema) -> Schema:
     if schema.get("type") != "object" or schema.keys() - {
         "type",
         "properties",
+        "recommended",
         "required",
         "title",
         "description",
@@ -128,6 +129,13 @@ def validate_schema(schema: Schema) -> Schema:
         or len(set(required)) != len(required)
     ):
         raise ValueError("required 必须是已定义且不重复的属性名")
+    recommended = schema.get("recommended", [])
+    if (
+        not isinstance(recommended, list)
+        or any(not isinstance(k, str) or k not in properties for k in recommended)
+        or len(set(recommended)) != len(recommended)
+    ):
+        raise ValueError("建议属性必须已定义且不重复")
     for name, definition in properties.items():
         if not KEY.fullmatch(name):
             raise ValueError("属性键必须是小写英文字母开头的技术标识")
@@ -195,6 +203,15 @@ def effective_schema(parent: Schema, local: Schema) -> Schema:
     return validate_schema(
         {
             **child,
+            **(
+                {
+                    "recommended": sorted(
+                        set(base.get("recommended", [])) | set(child.get("recommended", []))
+                    )
+                }
+                if base.get("recommended") or child.get("recommended")
+                else {}
+            ),
             "properties": properties,
             "required": sorted(set(base["required"]) | set(child["required"])),
             "additionalProperties": base["additionalProperties"] and child["additionalProperties"],
