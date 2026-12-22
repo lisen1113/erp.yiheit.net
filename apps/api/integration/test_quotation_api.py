@@ -5,7 +5,8 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from test_authorization import auth_env as auth_env
-from test_authorization import grant
+from test_authorization import create_company, create_user, grant
+from test_bank_account_security import key_versions as key_versions
 from test_p1_acceptance import DESCRIPTIONS, setup_sales
 from test_products import catalog as catalog
 from test_products import create
@@ -117,6 +118,98 @@ def test_quote_rejects_untrusted_and_low(draft):
     assert response.status_code == 409, response.text
     assert response.json()["code"] == "QUOTATION_LOW_PRICE"
     with session_factory().begin() as db:
-        assert not db.scalar(select(Revision.id))
-        assert not db.scalar(select(Line.id))
-        assert not db.scalar(select(PriceSnapshot.id))
+        company = db.get_one(ProductSKU, UUID(lines[0]["sku_id"])).company_id
+        assert not db.scalar(select(Revision.id).where(Revision.company_id == company))
+        assert not db.scalar(select(Line.id).where(Line.company_id == company))
+        assert not db.scalar(select(PriceSnapshot.id).where(PriceSnapshot.company_id == company))
+
+
+def test_null_floor_contact_and_isolation(draft):
+    client, maker, _, data = draft
+    with session_factory().begin() as db:
+        sku = db.get_one(ProductSKU, UUID(data["lines"][0]["sku_id"]))
+        spu = str(sku.spu_id)
+        user, _, foreign = create_user(db, create_company(db), verified=True)
+        for permission in ("quotation.create", "customer.view"):
+            grant(db, user, permission, "company")
+    assert write(client, foreign, "POST", URL, data).status_code == 404
+    contact = write(
+        client,
+        maker,
+        "POST",
+        f"/api/v1/customers/{data['customer_id']}/contacts",
+        {"action": "create", "name": "合成联系人"},
+    )
+    assert contact.status_code == 200, contact.text
+    sku_id = create(
+        client,
+        maker,
+        "/api/v1/products/skus",
+        {
+            "sku_no": "Q-NO-FLOOR",
+            "spu_id": spu,
+            "spec_name": "合成规格",
+            "approved_name_cn": "合成无底价",
+            "approved_name_en": "Sample",
+            "manufacturer_part_no": "SYNTH-Q",
+            "attributes": {"capacity": 5},
+        },
+    )
+    body = {
+        **data,
+        "contact_id": contact.json()["resource_id"],
+        "lines": [{"sku_id": sku_id, "unit_price": "0.010000", "quantity": "1.0000"}],
+    }
+    path = URL + "/" + create(client, maker, URL, body)
+    assert client.get(path, headers=foreign).status_code == 404
+    frozen = client.get(path, headers=maker).json()
+    assert frozen["header"]["contact"]["name"] == "合成联系人"
+    with session_factory().begin() as db:
+        decision = db.get_one(PriceSnapshot, UUID(frozen["lines"][0]["price_snapshot_id"])).decision
+        assert decision["min_floor_price_excl_tax"] is None
+        assert decision["low_price_approval_status"] == "NOT_REQUIRED"
+        db.get_one(ProductSKU, UUID(sku_id)).is_active = False
+    assert write(client, maker, "POST", URL, body).status_code == 409
+    assert client.get(path, headers=maker).json() == frozen
+
+
+def test_bank_snapshot_requires_permission(draft, key_versions):  # noqa: F811
+    from datetime import date
+
+    from yihe_api.bank_accounts.models import CompanyBankAccount
+    from yihe_api.bank_accounts.security import protect_number
+
+    client, maker, _, data = draft
+    account = uuid4()
+    data["company_bank_account_id"] = str(account)
+    assert write(client, maker, "POST", URL, data).status_code == 403
+    with session_factory().begin() as db:
+        sku = db.get_one(ProductSKU, UUID(data["lines"][0]["sku_id"]))
+        company = sku.company_id
+        grant(db, db.get_one(User, sku.created_by), "quotation.include_bank", "company")
+        number = protect_number("TEST-0031", company, account)
+        db.add(
+            CompanyBankAccount(
+                id=account,
+                company_id=company,
+                created_by=sku.created_by,
+                updated_by=sku.created_by,
+                account_name="Synthetic",
+                account_code="T031",
+                bank_name="Synthetic bank",
+                account_type="GENERAL",
+                account_no_encrypted=number.encrypted,
+                account_no_last4=number.last4,
+                account_no_fingerprint=number.fingerprint,
+                encryption_key_version=number.key_version,
+                is_active=True,
+                opening_balance_date=date(2026, 1, 1),
+            )
+        )
+        db.flush()
+    path = URL + "/" + create(client, maker, URL, data)
+    frozen = client.get(path, headers=maker)
+    assert frozen.json()["bank_snapshot_id"] and "TEST-0031" not in frozen.text
+    with session_factory().begin() as db:
+        db.get_one(CompanyBankAccount, account).is_active = False
+    assert client.get(path, headers=maker).json() == frozen.json()

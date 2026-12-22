@@ -94,6 +94,13 @@ def save(
     db: DB, principal: Current, request: Request, data: QuoteInput, id: UUID | None
 ) -> Response:
     principal.require("quotation.create")
+    # Also enforce current data scope before T008 can return a cached response.
+    if id is not None:
+        authorized(db, principal, id)
+    if not db.execute(
+        joined(principal, "view").where(CustomerProfile.id == data.customer_id)
+    ).first():
+        raise ApiError(ErrorCode.NOT_FOUND)
     if data.company_bank_account_id:
         principal.require("quotation.include_bank")
 
