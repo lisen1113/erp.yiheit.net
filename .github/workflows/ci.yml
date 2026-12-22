@@ -72,7 +72,7 @@ jobs:
           version: '0.13.9'
       - run: uv sync --frozen --all-packages
       - name: Audit locked Python dependencies
-        run: uv audit --locked
+        run: .venv/bin/python .github/workflows/audit_locked.py
       - name: Start isolated PostgreSQL 16
         run: |
           export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
