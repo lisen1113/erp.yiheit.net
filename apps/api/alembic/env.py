@@ -20,12 +20,14 @@ from yihe_api.product_categories.models import ProductCategory
 from yihe_api.product_dedup.models import ProductAlias, ProductMergeRecord
 from yihe_api.product_descriptions.models import DescriptionSnapshot, DescriptionTemplate
 from yihe_api.products.models import ProductSKU
+from yihe_api.quotations.models import Quotation
 from yihe_api.rbac import models as rbac_models
 from yihe_api.warehouses.models import Warehouse
 
 assert (
     audit_models.AuditLog.metadata is idempotency_models.IdempotencyRecord.metadata is Base.metadata
 )
+assert Quotation.metadata is Base.metadata
 assert auth_models.Employee.metadata is rbac_models.Role.metadata is Base.metadata
 assert BusinessPartner.metadata is CustomerProfile.metadata is SupplierProfile.metadata
 assert SupplierProfile.metadata is ProductCategory.metadata is ProductSKU.metadata is Base.metadata
