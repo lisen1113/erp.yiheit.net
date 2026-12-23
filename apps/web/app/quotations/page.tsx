@@ -6,7 +6,7 @@ import { createAuthSession } from "../../lib/auth-session";
 import { apiRequest, ApiRequestError, createIdempotentOperation } from "../../lib/api-client";
 
 type Quote = components["schemas"]["QuoteInput"];
-type Result = Quote & {header:{language:string;payment_terms:string;delivery_terms:string};id:string;quote_no:string;version_no:number;quote_date:string;amount_excl_tax:string;tax_amount:string;amount_incl_tax:string};
+type Result = Quote & {version_id:string;header:{language:string;payment_terms:string;delivery_terms:string};id:string;quote_no:string;version_no:number;quote_date:string;amount_excl_tax:string;tax_amount:string;amount_incl_tax:string};
 type Option = {label:string;value:string};
 type Login = {username:string; password:string; otp:string};
 const base = "/api/v1/quotations";
@@ -24,6 +24,8 @@ export default function Quotations(){
  const [items,setItems]=useState<Option[]>([]);
  const [offset,setOffset]=useState(0);
  const [saved,setSaved]=useState<Result>();
+ const [order,setOrder]=useState("");
+ const [source,setSource]=useState("");
  const [lookup,setLookup]=useState("");
  const [version,setVersion]=useState("");
  const retry=useRef<{signature:string;send:()=>Promise<{data:{resource_id:string}}>}|null>(null);
@@ -61,6 +63,22 @@ export default function Quotations(){
    }
    setSetup("");setChallenge(undefined);setReady(true);await Promise.all([search(""),loadItems(0)]);
  }
+ async function convert(q:Result){
+   const path=`/api/v1/quotations/${q.id}/convert-to-order` as const;
+   const input:components["schemas"]["ConvertQuotation"]={version_no:q.version_no,version_id:q.version_id};
+   const body=JSON.stringify(input);
+   const signature=path+body;
+   if(retry.current?.signature!==signature)retry.current={signature,...createIdempotentOperation<{resource_id:string}>(path,{method:"POST",headers:headers(),body})};
+   const response=await retry.current.send();
+   retry.current=null;
+   setOrder(response.data.resource_id);
+   setSource("");
+ }
+ async function traceOrder(){
+   const res=await apiRequest<{order_no:string;quotation_id:string;version_no:number}>(`/api/v1/quotations/orders/${encodeURIComponent(order)}/source`,{headers:headers()});
+   await open(res.data.quotation_id,String(res.data.version_no));
+   setSource(res.data.order_no);
+ }
  async function open(id:string,v=""){
    const res=await apiRequest<Result>(`/api/v1/quotations/${encodeURIComponent(id)}${v?"?version_no="+encodeURIComponent(v):""}`,{headers:headers()});
    const q=res.data;setSaved(q);setLookup(id);setVersion(String(q.version_no));
@@ -88,6 +106,13 @@ export default function Quotations(){
  <Input value={version} onChange={e=>setVersion(e.target.value)} placeholder="版本（空为最新）"/>
  <Button disabled={busy||!lookup} onClick={()=>void run(()=>open(lookup,version))}>读取版本</Button>
  <Button disabled={busy} onClick={()=>{form.resetFields();setSaved(undefined);setContacts([]);setLookup("");setVersion("");}}>新报价</Button></Space>
+ <Card size="small" title="报价转订单 · 整单一次">
+ <Typography.Paragraph>仅限有效且客户已接受的最新版本。正式接受及审批来源尚未接入，缺少证明时系统阻止转换。</Typography.Paragraph>
+ <Space wrap>
+ {saved&&<Button disabled={busy} onClick={()=>void run(()=>convert(saved))}>转换 {saved.quote_no} · v{saved.version_no}</Button>}
+ <Input placeholder="订单 ID" value={order} onChange={e=>{setOrder(e.target.value);setSource("")}}/>
+ <Button disabled={busy||!order} onClick={()=>void run(traceOrder)}>查询来源报价版本</Button>{source&&<span>订单号 {source}</span>}
+ </Space></Card>
  {saved&&<Card title={saved.quote_no+" · v"+saved.version_no+" · "+saved.quote_date}>
  <Table rowKey="key" pagination={false} dataSource={saved.lines.map((x,i)=>({...x,key:i}))} columns={["sku_no","description","quantity","unit_price","tax_rate","amount_excl_tax","tax_amount","amount_incl_tax","adjustment"].map((k,i)=>({dataIndex:k,title:["SKU","描述","数量","单价","税率","未税","税额","含税","尾差"][i]}))}/>
  未税 {saved.amount_excl_tax}　税额 {saved.tax_amount}　含税合计 ¥{saved.amount_incl_tax}</Card>}

@@ -190,6 +190,7 @@ PERMISSIONS = (
             "brand_asset.view",
             "system.security_event.view",
             "brand_asset.manage",
+            "quotation.convert",
             "quotation.create",
             "quotation.render",
             "quotation.include_bank",
