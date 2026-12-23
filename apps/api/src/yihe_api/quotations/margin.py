@@ -149,9 +149,9 @@ def ratify(
         stmt = rules_for(actor.company_id)
         x = tx.scalar(stmt.where(MarginRule.id == id, MarginRule.status == "PROPOSED"))
         if not x:
-            raise FinalFailure(ErrorCode.NOT_FOUND)
+            raise ApiError(ErrorCode.NOT_FOUND)
         if x.created_by == actor.user_id:
-            raise FinalFailure(ErrorCode.FORBIDDEN)
+            raise ApiError(ErrorCode.FORBIDDEN)
         if tx.scalar(stmt.where(MarginRule.proposal_id == id)) or (
             data.decision == "APPROVED"
             and (
@@ -437,7 +437,7 @@ def review(
                     prior["estimator"],
                     *prior["approvers"],
                 ]:
-                    raise FinalFailure(ErrorCode.FORBIDDEN)
+                    raise ApiError(ErrorCode.FORBIDDEN)
                 level = prior["levels"][len(prior["approvers"])]
                 check(tx, principal, id, "quotation.margin_" + level)
                 snap = dict(
