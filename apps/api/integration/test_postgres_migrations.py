@@ -89,6 +89,8 @@ def migrated_engine():
             assert inspect(connection).get_table_names() == []
         assert len(alembic("heads").splitlines()) == 1
         alembic("upgrade", "head")
+        alembic("downgrade", "-1")
+        alembic("upgrade", "head")
         assert sorted(inspect(engine).get_table_names()) == sorted(
             [
                 *PRICE_TABLES,
@@ -99,8 +101,11 @@ def migrated_engine():
                 "quotation",
                 "quotation_version",
                 "quotation_line",
+                "margin_rule",
+                "margin_event",
             ]
         )
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -118,11 +123,13 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == PRICE_TABLES
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == MERGE_TABLES
         alembic("upgrade", "head")
         alembic("check")
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -253,6 +260,8 @@ def migrated_engine():
                 "quotation",
                 "quotation_version",
                 "quotation_line",
+                "margin_rule",
+                "margin_event",
             ]
         )
         with pytest.raises(IntegrityError), engine.begin() as connection:
@@ -271,9 +280,7 @@ def migrated_engine():
 
 def test_upgrade_downgrade_and_reupgrade(migrated_engine) -> None:
     with migrated_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0026_quotation"
-        )
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("0027_margin")
 
 
 def test_company_uuid_audit_utc_and_optimistic_version(migrated_engine) -> None:

@@ -83,6 +83,7 @@ export default function Quotations(){
  {challenge?<Form.Item name="otp" label="动态验证码"><Input/></Form.Item>:<>
  <Form.Item name="username" label="账号"><Input/></Form.Item><Form.Item name="password" label="密码"><Input.Password/></Form.Item></>}
  <Button htmlType="submit" loading={busy}>登录</Button></Form>:<>
+ <MarginPanel headers={headers} run={run} busy={busy} quote={saved} key={String(saved?.id)+":"+String(saved?.version_no)}/>
  <Space wrap><Input value={lookup} onChange={e=>setLookup(e.target.value)} placeholder="报价 ID"/>
  <Input value={version} onChange={e=>setVersion(e.target.value)} placeholder="版本（空为最新）"/>
  <Button disabled={busy||!lookup} onClick={()=>void run(()=>open(lookup,version))}>读取版本</Button>
@@ -113,4 +114,67 @@ export default function Quotations(){
  <p>保存后由服务器计算税额并冻结版本。修改后请以新版本回执为准。</p>
  <Button type="primary" htmlType="submit" loading={busy}>{saved?"保存新版本":"保存报价"}</Button>
  </Form></Card></>}</main>
+}
+
+type MarginProps={headers:()=>Record<string,string>;run:(fn:()=>Promise<void>)=>Promise<void>;busy:boolean;quote?:Result}
+type Rule={id:string;proposal_id?:string;effective_from:string;minimum_rate:string;escalation_amount:string;status:string;reason:string}
+type Entry={at:string;actor:string;status:string;reason?:string;submission?:string;estimate_reason?:string;levels?:string[];total?:{margin:string;rate:string|null};lines?:{line_no:number;net:string;cost:string;margin:string;risk:string}[];costs:{line_no:number;estimated_cost:string;basis:string}[]}
+type ReviewState={version_no:number;status:string;margin_valid:boolean;history?:Entry[]}
+function MarginPanel({headers,run,busy,quote}:MarginProps){
+ const [rules,setRules]=useState<Rule[]>([]);
+ const [state,setState]=useState<ReviewState>();
+ const [reason,setReason]=useState("");
+ const [claimed,setClaimed]=useState<boolean>();
+ const [costs,setCosts]=useState<Record<number,{estimated_cost?:string;basis?:string}>>({});
+ const url="/api/v1/quotations/margin/rules";
+ const path=base+"/"+quote?.id+"/margin";
+ const loadRules=async()=>setRules((await apiRequest<Rule[]>(url,{headers:headers()})).data);
+ const load=async(detail:boolean)=>{if(quote)setState((await apiRequest<ReviewState>(`/api/v1/quotations/${quote.id}/margin?version=${quote.version_no}&detail=${detail}`,{headers:headers()})).data)};
+ async function post(target:string,value:unknown){
+   await createIdempotentOperation(target as `/api/${string}`,{method:"POST",headers:headers(),body:JSON.stringify(value)}).send();
+ }
+ function decide(id:string,decision:string){
+   void run(async()=>{await post(url+"/"+id,{decision,reason,version_no:1});setReason("");await loadRules()})
+ }
+ function act(action:string){
+   if(!state||!quote)return;
+   void run(async()=>{
+     await post(path,{action,reason,quotation_version:quote.version_no,version_no:state.version_no,
+       ...(action==="estimate"?{rebate_claimed:claimed,costs:quote.lines.map((_,i)=>({line_no:i+1,...costs[i]}))}:{})});
+     setReason("");await load(Boolean(state.history));
+   })
+ }
+ const disabled=busy||!reason.trim();
+ const latest=state?.history?.[0];
+ return <Card size="small" title="内部毛利评审 · CNY">
+ <details><summary>公司规则 · 业务提出，财务独立核准</summary>
+ <Form layout="inline" onFinish={v=>void run(async()=>{await post(url,{...v,version_no:1});await loadRules()})}>
+ <Form.Item name="effective_from" label="生效日"><Input type="date" required/></Form.Item>
+ <Form.Item name="minimum_rate" label="最低毛利率（小数）"><Input required/></Form.Item>
+ <Form.Item name="escalation_amount" label="升级金额（未税）"><Input required/></Form.Item>
+ <Form.Item name="reason" label="依据"><Input required/></Form.Item>
+ <Button disabled={busy} htmlType="submit">提出规则</Button></Form>
+ <Button disabled={busy} onClick={()=>void run(loadRules)}>查询规则</Button>
+ {rules.map(x=><p key={x.id}>{x.effective_from} · 最低 {x.minimum_rate} · 升级 ¥{x.escalation_amount} · {x.reason} · {x.status}
+ {x.status==="PROPOSED"&&!rules.some(y=>y.proposal_id===x.id)&&<><Button disabled={disabled} onClick={()=>decide(x.id,"APPROVED")}>核准</Button><Button disabled={disabled} onClick={()=>decide(x.id,"REJECTED")}>驳回</Button></>}</p>)}
+ </details>
+ <Input value={reason} placeholder="本次操作原因（含特殊审批商业理由及风险承担）" onChange={e=>setReason(e.target.value)}/>
+ {quote&&<>
+ <Space wrap><Button disabled={busy} onClick={()=>void run(()=>load(false))}>评审状态</Button>
+ <Button disabled={busy} onClick={()=>void run(()=>load(true))}>授权查看成本与历史</Button>
+ {state&&<span>{state.status} · {state.margin_valid?"毛利校验有效":"尚未放行"}</span>}
+ {state&&<Button disabled={disabled||!state.version_no} onClick={()=>act("submit")}>提交评审</Button>}</Space>
+ {state?.history&&<>
+ {quote.lines.map((_,i)=><Space key={i}>第 {i+1} 行
+ <Input placeholder="预计未税单位成本" onChange={e=>setCosts({...costs,[i]:{...costs[i],estimated_cost:e.target.value}})}/>
+ <Input placeholder="来源及依据" onChange={e=>setCosts({...costs,[i]:{...costs[i],basis:e.target.value}})}/></Space>)}
+ <Space wrap><Select placeholder="返利声明" onChange={v=>setClaimed(v==="yes")} options={[{label:"无返利依据",value:"no"},{label:"有待核验返利，挂起",value:"yes"}]}/>
+ <Button disabled={disabled||claimed===undefined} onClick={()=>act("estimate")}>保存成本依据并重置评审</Button>
+ {state.status==="PENDING"&&<><Button disabled={disabled} onClick={()=>act("approve")}>批准本级</Button><Button disabled={disabled} onClick={()=>act("reject")}>驳回</Button></>}</Space>
+ {latest?.total&&<p>预计商品毛利 ¥{latest.total.margin} · 毛利率 {latest.total.rate??"无收入"} · 审批路径 {latest.levels?.join(" → ")} · 预计返利和经营毛利未核定</p>}
+ {state.history.map(x=><details key={x.at}><summary>{x.at} · {x.actor} · {x.status} · {x.reason||x.submission||x.estimate_reason}</summary>
+ {x.costs.map(c=><p key={c.line_no}>第 {c.line_no} 行 · 单位成本 {c.estimated_cost} · {c.basis}</p>)}
+ {x.lines?.map(l=><p key={l.line_no}>第 {l.line_no} 行 · 收入 {l.net} · 成本 {l.cost} · 毛利 {l.margin} · {l.risk}</p>)}</details>)}
+ </>}
+ </>}</Card>
 }
