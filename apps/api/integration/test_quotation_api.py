@@ -213,3 +213,79 @@ def test_bank_snapshot_requires_permission(draft, key_versions):  # noqa: F811
     with session_factory().begin() as db:
         db.get_one(CompanyBankAccount, account).is_active = False
     assert client.get(path, headers=maker).json() == frozen.json()
+
+
+def test_margin_flow(draft):
+    from yihe_api.pricing.policy import business_date
+    from yihe_api.quotations.models import Quotation
+
+    client, maker, _, payload = draft
+    qid = write(client, maker, "POST", URL, payload).json()["resource_id"]
+    path = f"{URL}/{qid}/margin"
+    rules = URL + "/margin/rules"
+    with session_factory().begin() as db:
+        q = db.get_one(Quotation, UUID(qid))
+        user = db.get_one(User, q.created_by)
+        reviewer, _, other = create_user(db, q.company_id, verified=True)
+        for code in ("quotation.create", "customer.view"):
+            grant(db, reviewer, code, "company")
+        for person in (user, reviewer):
+            for code in (
+                "quotation.view_cost",
+                "quotation.margin_finance",
+                "quotation.approve",
+                "quotation.margin_manager",
+            ):
+                grant(db, person, code, "company")
+        for code in ("quotation.margin_configure", "quotation.margin_estimate"):
+            grant(db, user, code, "company")
+
+    def post(who, url, data):
+        return write(client, who, "POST", url, data)
+
+    proposal = dict(
+        effective_from=str(business_date()),
+        minimum_rate="0.20",
+        escalation_amount="500",
+        reason="synthetic",
+        version_no=1,
+    )
+    res = post(maker, rules, proposal)
+    assert res.status_code == 200, res.text
+    endpoint = rules + "/" + res.json()["resource_id"]
+    decision = dict(decision="APPROVED", reason="synthetic", version_no=1)
+    assert post(maker, endpoint, decision).status_code == 403
+    assert post(other, endpoint, decision).status_code == 200
+    data = dict(
+        action="estimate",
+        quotation_version=1,
+        version_no=0,
+        costs=[dict(line_no=1, estimated_cost="90", basis="synthetic")],
+        rebate_claimed=False,
+        reason="test",
+    )
+    assert post(other, path, data).status_code == 403
+    res = post(maker, path, data)
+    assert res.status_code == 200, res.text
+    submit = dict(action="submit", quotation_version=1, version_no=1, reason="test")
+    key = str(uuid4())
+    assert write(client, maker, "POST", path, submit, key).status_code == 200
+    assert write(client, maker, "POST", path, submit, key).headers["Idempotency-Replayed"] == "true"
+    state = client.get(path, headers=maker).json()
+    assert state["status"] == "PENDING" and "history" not in state
+    approval = dict(submit, action="approve", version_no=2)
+    assert post(maker, path, approval).status_code == 403
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(lambda _: post(other, path, approval).status_code, range(2))) == [
+            200,
+            409,
+        ]
+    assert client.get(path, headers=maker).json()["margin_valid"]
+    assert post(maker, path, dict(data, version_no=3, rebate_claimed=True)).status_code == 200
+    assert not client.get(path, headers=maker).json()["margin_valid"]
+    assert post(maker, path, dict(submit, version_no=4)).status_code == 200
+    assert client.get(path, headers=maker).json()["status"] == "HELD"
+    with session_factory().begin() as db:
+        assert db.scalar(select(AuditLog.id).where(AuditLog.action == "margin_event.approved"))
+    with pytest.raises(IntegrityError), session_factory().begin() as db:
+        db.execute(text("DELETE FROM margin_event"))

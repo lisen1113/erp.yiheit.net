@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -95,3 +95,53 @@ class Line(Record, Totals, Base):
         ForeignKey("product_description_snapshot.id")
     )
     facts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class MarginRule(Record, Base):
+    """A proposal and its independent decision are separate immutable records."""
+
+    __tablename__ = "margin_rule"
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint("company_id", "proposal_id"),
+        reference("proposal_id", "margin_rule"),
+        CheckConstraint("minimum_rate BETWEEN 0 AND 1 AND escalation_amount>=0", name="thresholds"),
+        CheckConstraint(
+            "(status='PROPOSED' AND proposal_id IS NULL) OR "
+            "(status IN ('APPROVED','REJECTED') AND proposal_id IS NOT NULL)",
+            name="phase",
+        ),
+        Index(
+            "uq_margin_effective",
+            "company_id",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("status='APPROVED'"),
+        ),
+    )
+    proposal_id: Mapped[UUID | None]
+    status: Mapped[str] = mapped_column(String(16))
+    effective_from: Mapped[date]
+    minimum_rate: Mapped[Decimal] = mapped_column(Numeric(9, 6))
+    escalation_amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    reason: Mapped[str] = mapped_column(String(500))
+
+
+class MarginEvent(Record, Base):
+    """Append-only sequence per quotation version. Corrections supersede, never update."""
+
+    __tablename__ = "margin_event"
+    __table_args__ = (
+        reference("quotation_version_id", "quotation_version"),
+        reference("rule_id", "margin_rule"),
+        UniqueConstraint("company_id", "quotation_version_id", "version_no"),
+        CheckConstraint("version_no>0", name="positive_version"),
+        CheckConstraint(
+            "status IN ('ESTIMATED','PENDING','HELD','CLEARED','APPROVED','REJECTED')", name="phase"
+        ),
+    )
+    quotation_version_id: Mapped[UUID]
+    rule_id: Mapped[UUID | None]
+    status: Mapped[str] = mapped_column(String(16))
+    input_hash: Mapped[str] = mapped_column(String(64))
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
