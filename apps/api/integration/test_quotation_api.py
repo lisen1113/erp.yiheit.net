@@ -287,5 +287,18 @@ def test_margin_flow(draft):
     assert client.get(path, headers=maker).json()["status"] == "HELD"
     with session_factory().begin() as db:
         assert db.scalar(select(AuditLog.id).where(AuditLog.action == "margin_event.approved"))
+    loss = dict(data, version_no=5, costs=[dict(line_no=1, estimated_cost="110", basis="fixture")])
+    assert post(maker, path, loss).status_code == 200
+    assert post(maker, path, dict(submit, version_no=6)).status_code == 200
+    assert post(other, path, dict(approval, version_no=7)).status_code == 403
+    with session_factory().begin() as db:
+        grant(db, db.get_one(User, reviewer.id), "quotation.margin_special", "company")
+    assert post(other, path, dict(approval, version_no=7, action="reject")).status_code == 200
+    assert post(maker, path, dict(submit, version_no=8)).status_code == 200
+    assert post(other, path, dict(approval, version_no=9)).status_code == 200
+    assert client.get(path, headers=maker).json()["margin_valid"]
+    assert post(maker, f"{URL}/{qid}/versions", dict(payload, version_no=1)).status_code == 200
+    assert not client.get(path + "?version=1", headers=maker).json()["margin_valid"]
+    assert post(other, path, dict(approval, version_no=10)).status_code == 409
     with pytest.raises(IntegrityError), session_factory().begin() as db:
         db.execute(text("DELETE FROM margin_event"))

@@ -280,9 +280,7 @@ def migrated_engine():
 
 def test_upgrade_downgrade_and_reupgrade(migrated_engine) -> None:
     with migrated_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0027_margin"
-        )
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ("0027_margin")
 
 
 def test_company_uuid_audit_utc_and_optimistic_version(migrated_engine) -> None:
