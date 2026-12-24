@@ -23,7 +23,7 @@ from yihe_api.products import rates, service
 from yihe_api.products.models import ProductBrand, ProductSPU
 from yihe_api.products.router import execute
 from yihe_api.products.tracking import lock_product_sku
-from yihe_api.rbac.router import Current
+from yihe_api.rbac.router import Current, current_principal
 
 from .amounts import calculate
 from .margin import active, check, history, revision
@@ -136,12 +136,15 @@ def validate_lines(db: Session, rev: Revision, lines: list[Line]) -> None:
 def convert(
     id: UUID, data: ConvertQuotation, db: DB, principal: Current, request: Request, key: Idempotency
 ) -> Response:
+    principal.require(PERM)
+    # Serialize before the idempotency insert takes FK locks. Recheck grants after waiting.
+    rates.lock_company(db, principal.user.company_id)
+    principal = current_principal(request, db)
     authorized(db, principal, id)
     check(db, principal, id, PERM)
 
     def work(tx: Session, actor: Actor) -> Success:
         company = actor.company_id
-        rates.lock_company(tx, company)
         q = authorized(tx, principal, id, True)
         if tx.scalar(
             select(DocumentRelation.id).where(
