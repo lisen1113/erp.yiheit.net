@@ -113,6 +113,7 @@ export default function Quotations(){
  <Input placeholder="订单 ID" value={order} onChange={e=>{setOrder(e.target.value);setSource("")}}/>
  <Button disabled={busy||!order} onClick={()=>void run(traceOrder)}>查询来源报价版本</Button>{source&&<span>订单号 {source}</span>}
  </Space></Card>
+ {order&&<OrderPanel id={order} key={order} headers={headers} run={run} busy={busy}/>}
  {saved&&<Card title={saved.quote_no+" · v"+saved.version_no+" · "+saved.quote_date}>
  <Table rowKey="key" pagination={false} dataSource={saved.lines.map((x,i)=>({...x,key:i}))} columns={["sku_no","description","quantity","unit_price","tax_rate","amount_excl_tax","tax_amount","amount_incl_tax","adjustment"].map((k,i)=>({dataIndex:k,title:["SKU","描述","数量","单价","税率","未税","税额","含税","尾差"][i]}))}/>
  未税 {saved.amount_excl_tax}　税额 {saved.tax_amount}　含税合计 ¥{saved.amount_incl_tax}</Card>}
@@ -202,4 +203,54 @@ function MarginPanel({headers,run,busy,quote}:MarginProps){
  {x.lines?.map(l=><p key={l.line_no}>第 {l.line_no} 行 · 收入 {l.net} · 成本 {l.cost} · 毛利 {l.margin} · {l.risk}</p>)}</details>)}
  </>}
  </>}</Card>
+}
+
+type OrderState = {
+  order_no:string;status:string;version_no:number;approval:string;amount_incl_tax:string;
+  dimensions:Record<string,string>;source:string|null;observed_at:string|null;
+  history:{version_no:number;previous:string;current:string;at:string;actor:string;action:string}[]
+}
+const labels: Record<string,string> = {
+  draft:"草稿",pending_approval:"待审核",approved:"已审核",executing:"执行中",partial:"部分完成",
+  completed:"已完成",closed:"已关闭",void:"作废",submit:"提交",withdraw:"撤回",approve:"审核",
+  reject:"驳回",sync:"核验履约",close:"关闭",unapprove:"反审核",logistics:"物流",receivable:"应收",
+  payment:"收款",invoice:"发票",UNKNOWN:"待核验",not_submitted:"未提交",pending:"待审",withdrawn:"已撤回",
+  revoked:"已反审核",rejected:"已驳回",not_required:"无需审批"
+}
+const actions:Record<string,string[]> = {
+  draft:["submit","void"],pending_approval:["withdraw","approve","reject"],
+  approved:["sync","unapprove"],executing:["sync"],partial:["sync"],completed:["close"]
+}
+function OrderPanel({id,headers,run,busy}:MarginProps & {id:string}){
+ const [state,setState]=useState<OrderState>();
+ const [reason,setReason]=useState("");
+ const path = `/api/v1/sales-orders/${encodeURIComponent(id)}` as const;
+ const load=async()=>setState((await apiRequest<OrderState>(path,{headers:headers()})).data);
+ const retryOrder=useRef<{signature:string;send:()=>Promise<unknown>}|null>(null);
+ function apply(action:string){
+   if(!state)return;
+   const body=JSON.stringify({version_no:state.version_no,reason:reason.trim()});
+   const signature=action+body;
+   void run(async()=>{
+     if(retryOrder.current?.signature!==signature)
+       retryOrder.current={signature,...createIdempotentOperation(`${path}/${action}`,{method:"POST",headers:headers(),body})};
+     await retryOrder.current.send();
+     setReason("");setState(undefined);await load();
+   })
+ }
+ const show=(key:string)=>labels[key]??key;
+ return <Card title="销售订单状态" extra={<Button disabled={busy} onClick={()=>void run(load)}>读取订单</Button>}>
+ {state&&<Space direction="vertical" style={{width:"100%"}}>
+ <strong>{state.order_no} · v{state.version_no} · {show(state.status)} · 审批 {show(state.approval)} · ¥{state.amount_incl_tax}</strong>
+ <Space wrap>{Object.entries(state.dimensions).map(([k,v])=><span key={k}>{show(k)} {show(v)}</span>)}</Space>
+ {state.source&&<span>核验凭据 {state.source} · {state.observed_at}</span>}
+ <Alert type="info" message="审核须重新核验信控。履约和关闭须有对应凭据，待核验时相关操作将被阻止。"/>
+ {actions[state.status]&&<Space wrap><Input maxLength={500} placeholder="操作原因（必填）" value={reason} onChange={e=>setReason(e.target.value)}/>
+ {actions[state.status].map(a=><Button key={a} danger={["void","unapprove","close"].includes(a)} disabled={busy||!reason.trim()} onClick={()=>apply(a)}>{show(a)}</Button>)}</Space>}
+ <Table rowKey="version_no" size="small" dataSource={state.history} columns={[
+ {title:"版本",dataIndex:"version_no"},{title:"操作",dataIndex:"action",render:show},
+ {title:"原状态",dataIndex:"previous",render:show},{title:"新状态",dataIndex:"current",render:show},
+ {title:"操作人",dataIndex:"actor"},{title:"时间",dataIndex:"at"}]}/>
+ </Space>}
+ </Card>
 }

@@ -304,7 +304,7 @@ def test_margin_flow(draft):
         db.execute(text("DELETE FROM margin_event"))
 
 
-def test_convert_order(draft, monkeypatch):
+def build_converted(draft, monkeypatch, lifecycle=False):
     from yihe_api.pricing.policy import business_date
     from yihe_api.quotations.models import Quotation
 
@@ -439,6 +439,111 @@ def test_convert_order(draft, monkeypatch):
             assert str(item.price_snapshot_id) == original["price_snapshot_id"]
             assert str(item.description_snapshot_id) == original["description_snapshot_id"]
             assert str(item.adjustment) == original["adjustment"]
+        if lifecycle:
+            return client, maker, other, user, reviewer, order, lines
         row.status = "cancelled"
     assert post(maker, endpoint, data).status_code == 409
     assert send(keys[index]).json()["resource_id"] == order
+
+
+def test_convert_order(draft, monkeypatch):
+    build_converted(draft, monkeypatch)
+
+
+@pytest.mark.parametrize("undo", [False, True])
+def test_order_state(draft, monkeypatch, undo):
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from yihe_api.quotations import lifecycle as lc
+
+    client, maker, other, user, reviewer, order, lines = build_converted(draft, monkeypatch, True)
+    path = "/api/v1/sales-orders/" + order
+    assert client.get(path, headers=maker).status_code in (403, 404)
+    with session_factory().begin() as db:
+        third, _, checker = create_user(db, user.company_id, verified=True)
+        grant(db, third, "customer.view", "company")
+        for person in (db.get_one(User, user.id), db.get_one(User, reviewer.id), third):
+            for code in "view submit withdraw approve sync close unapprove void".split():
+                grant(db, person, "sales_order." + code, "company")
+
+    def read():
+        res = client.get(path, headers=maker)
+        assert res.status_code == 200, res.text
+        return res.json()
+
+    def act(name, who, expected=200, **extra):
+        data = dict(version_no=read()["version_no"], reason="synthetic", **extra)
+        res = write(client, who, "POST", path + "/" + name, data)
+        assert res.status_code == expected, res.text
+
+    assert set(read()["dimensions"].values()) == {"UNKNOWN"}
+    act("close", other, 409)
+    act("submit", maker, 422, status="approved")
+    data = dict(version_no=read()["version_no"], reason="test")
+    keys = [str(uuid4()), str(uuid4())]
+
+    def submit(key):
+        return write(client, maker, "POST", path + "/submit", data, key)
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(submit, keys))
+    codes = [x.status_code for x in results]
+    assert sorted(codes) == [200, 409], [x.text for x in results]
+    assert submit(keys[codes.index(200)]).headers["Idempotency-Replayed"] == "true"
+    assert len(read()["history"]) == 1
+    act("withdraw", other, 403)
+    act("withdraw", maker)
+    act("submit", maker)
+    act("reject", other)
+    act("submit", maker)
+    act("approve", maker, 403)
+    act("approve", other, 409)
+    assert read()["status"] == "pending_approval"
+    sequence = 1
+
+    def provider(db, o, action):
+        return lc.Facts(
+            o.company_id,
+            o.customer_id,
+            o.id,
+            o.version_no,
+            o.amount_incl_tax,
+            o.payment_term_days,
+            uuid4(),
+            datetime.now(UTC),
+            {g: "passed" for g in lc.GATES.get(action, ())},
+            sequence=sequence,
+            started=True,
+            delivered={
+                x.id: x.quantity if i == 0 or sequence > 1 else Decimal(0)
+                for i, x in enumerate(lines)
+            },
+        )
+
+    original = lc.locked_facts
+    monkeypatch.setattr(lc, "locked_facts", provider)
+    act("approve", other)
+    monkeypatch.setattr(lc, "locked_facts", original)
+    act("sync", other, 409)
+    act("unapprove", checker, 409)
+    monkeypatch.setattr(lc, "locked_facts", provider)
+    if undo:
+        act("unapprove", other, 403)
+        act("unapprove", checker)
+        act("void", maker)
+        assert read()["status"] == "void"
+    else:
+        act("sync", other)
+        assert read()["status"] == "partial"
+        act("sync", other, 409)
+        act("close", other, 409)
+        sequence = 2
+        act("sync", other)
+        assert read()["status"] == "completed"
+        monkeypatch.setattr(lc, "locked_facts", original)
+        act("close", other, 409)
+        monkeypatch.setattr(lc, "locked_facts", provider)
+        act("close", other)
+        assert read()["status"] == "closed"
+    act("submit", maker, 409)
