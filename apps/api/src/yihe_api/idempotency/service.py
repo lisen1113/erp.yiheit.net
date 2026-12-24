@@ -100,6 +100,8 @@ class Success:
 
 
 class FinalFailure(Exception):
+    related_request_id: UUID | None = None
+
     def __init__(self, code: ErrorCode) -> None:
         if ERRORS[code][0] not in {400, 409, 422}:
             raise ValueError("Only deterministic business validation failures are replayable")
@@ -270,9 +272,12 @@ def execute(
                 return JSONResponse(
                     row.response_body,
                     status_code=row.response_status,
-                    headers={REPLAY_HEADER: "true"},
+                    headers={**(row.response_headers or {}), REPLAY_HEADER: "true"},
                 )
-            return error_response(ErrorCode(row.error_code), headers={REPLAY_HEADER: "true"})
+            return error_response(
+                ErrorCode(row.error_code),
+                headers={**(row.response_headers or {}), REPLAY_HEADER: "true"},
+            )
         if row.status != Status.FAILED_RETRYABLE:
             raise ApiError(ErrorCode.IDEMPOTENCY_REPLAY_FAILED)
         row.status = Status.IN_PROGRESS
@@ -309,7 +314,11 @@ def execute(
                 sqlalchemy_event.remove(db, "before_commit", reject_handler_commit)
     except FinalFailure as exc:
         exc.audit_rejection(db, request, actor)
-        return fail_final(exc.code)
+        response = fail_final(exc.code)
+        if exc.related_request_id:
+            row.response_headers = {"X-Approval-Request-Id": str(exc.related_request_id)}
+            response.headers.update(row.response_headers)
+        return response
     except SQLAlchemyError as exc:
         if operation.audit_database_failure is None or not db.is_active:
             raise
