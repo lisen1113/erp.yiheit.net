@@ -145,3 +145,91 @@ class MarginEvent(Record, Base):
     status: Mapped[str] = mapped_column(String(16))
     input_hash: Mapped[str] = mapped_column(String(64))
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class SalesOrder(Record, Totals, Base):
+    __tablename__ = "sales_order"
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint("company_id", "quotation_id"),
+        UniqueConstraint("company_id", "order_no"),
+        reference("quotation_id", "quotation"),
+        reference("quotation_version_id", "quotation_version"),
+        reference("customer_id", "customer_profile"),
+        reference("salesperson_id", "employee"),
+        CheckConstraint("currency_code='CNY' AND payment_term_days>=0", name="terms"),
+        balance(),
+    )
+    quotation_id: Mapped[UUID]
+    quotation_version_id: Mapped[UUID]
+    order_no: Mapped[str] = mapped_column(String(40))
+    customer_id: Mapped[UUID] = mapped_column(index=True)
+    salesperson_id: Mapped[UUID] = mapped_column(index=True)
+    order_date: Mapped[date] = mapped_column(index=True)
+    expected_delivery_date: Mapped[date | None] = mapped_column(index=True)
+    payment_term_days: Mapped[int]
+    currency_code: Mapped[str] = mapped_column(String(3), server_default="CNY")
+    status: Mapped[str] = mapped_column(String(20), server_default="draft")
+    credit_check_result: Mapped[str] = mapped_column(String(20))
+    logistics_status: Mapped[str] = mapped_column(
+        String(20), server_default="unallocated", index=True
+    )
+    ar_status: Mapped[str] = mapped_column(String(20), server_default="not_created", index=True)
+    invoice_status: Mapped[str] = mapped_column(
+        String(20), server_default="not_invoiced", index=True
+    )
+    received_amount: Mapped[Decimal] = mapped_column(AMOUNT, server_default="0")
+    invoiced_amount: Mapped[Decimal] = mapped_column(AMOUNT, server_default="0")
+    tax_inclusive: Mapped[bool]
+    header: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    contact_id: Mapped[UUID | None] = mapped_column(ForeignKey("customer_contact.id"))
+    bank_snapshot_id: Mapped[UUID | None] = mapped_column(ForeignKey("bank_account_snapshot.id"))
+
+
+class OrderLine(Record, Totals, Base):
+    __tablename__ = "sales_order_line"
+    __table_args__ = (
+        reference("sales_order_id", "sales_order"),
+        reference("sku_id", "product_sku"),
+        reference("tax_version_id", "tax_rate_version"),
+        UniqueConstraint("company_id", "sales_order_id", "line_no"),
+        CheckConstraint(
+            "quantity>0 AND reserved_qty BETWEEN 0 AND quantity AND line_no>0", name="quantity"
+        ),
+        balance(),
+    )
+    sales_order_id: Mapped[UUID] = mapped_column(index=True)
+    quotation_line_id: Mapped[UUID] = mapped_column(ForeignKey("quotation_line.id"))
+    line_no: Mapped[int]
+    sku_id: Mapped[UUID] = mapped_column(index=True)
+    warehouse_id: Mapped[UUID | None] = mapped_column(ForeignKey("warehouse.id"))
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)
+    reserved_qty: Mapped[Decimal] = mapped_column(QUANTITY, server_default="0")
+    shipped_qty: Mapped[Decimal] = mapped_column(QUANTITY, server_default="0")
+    returned_qty: Mapped[Decimal] = mapped_column(QUANTITY, server_default="0")
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    unit_price_incl_tax: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    tax_rate: Mapped[Decimal] = mapped_column(TAX_RATE)
+    tax_version_id: Mapped[UUID]
+    adjustment: Mapped[Decimal] = mapped_column(AMOUNT)
+    price_snapshot_id: Mapped[UUID] = mapped_column(ForeignKey("price_snapshot.id"))
+    description_snapshot_id: Mapped[UUID] = mapped_column(
+        ForeignKey("product_description_snapshot.id")
+    )
+    facts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class DocumentRelation(Record, Base):
+    __tablename__ = "document_relation"
+    __table_args__ = (
+        UniqueConstraint("company_id", "source_type", "source_id", "target_type", "relation_type"),
+        reference("quotation_id", "quotation"),
+        UniqueConstraint("company_id", "quotation_id", "target_type", "relation_type"),
+    )
+    quotation_id: Mapped[UUID]
+    source_id: Mapped[UUID] = mapped_column(index=True)
+    target_id: Mapped[UUID] = mapped_column(index=True)
+    source_type: Mapped[str] = mapped_column(String(32), index=True)
+    target_type: Mapped[str] = mapped_column(String(32), index=True)
+    relation_type: Mapped[str] = mapped_column(String(32))
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)

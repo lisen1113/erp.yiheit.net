@@ -30,7 +30,7 @@ from yihe_api.rbac.policy import scope_filters
 from yihe_api.rbac.router import Current
 
 from .amounts import calculate
-from .models import Line, Quotation, Revision
+from .models import Line, Quotation, Revision, SalesOrder
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 PATH = "/api/v1/quotations"
@@ -174,6 +174,8 @@ def save(
             if not isinstance(data, RevisionInput) or quote.version_no != data.version_no:
                 raise FinalFailure(ErrorCode.VERSION_CONFLICT)
             if quote.customer_id != data.customer_id:
+                raise FinalFailure(ErrorCode.CONFLICT)
+            if tx.scalar(select(SalesOrder.id).where(SalesOrder.quotation_id == quote.id)):
                 raise FinalFailure(ErrorCode.CONFLICT)
             quote.version_no += 1
             quote.updated_by = actor.user_id
@@ -356,7 +358,7 @@ def revise_quote(
     return save(db, principal, request, data, id)
 
 
-def amounts_dict(row: Line | Revision) -> dict[str, str]:
+def amounts_dict(row: Line | Revision | SalesOrder) -> dict[str, str]:
     return {k: str(getattr(row, k)) for k in ("amount_excl_tax", "tax_amount", "amount_incl_tax")}
 
 

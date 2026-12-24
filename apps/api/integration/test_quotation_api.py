@@ -302,3 +302,143 @@ def test_margin_flow(draft):
     assert post(other, path, dict(approval, version_no=10)).status_code == 409
     with pytest.raises(IntegrityError), session_factory().begin() as db:
         db.execute(text("DELETE FROM margin_event"))
+
+
+def test_convert_order(draft, monkeypatch):
+    from yihe_api.pricing.policy import business_date
+    from yihe_api.quotations.models import Quotation
+
+    client, maker, _, payload = draft
+    payload["valid_until"] = str(business_date())
+    payload["lines"] *= 2
+    qid = write(client, maker, "POST", URL, payload).json()["resource_id"]
+    path = f"{URL}/{qid}/margin"
+    rules = URL + "/margin/rules"
+    with session_factory().begin() as db:
+        q = db.get_one(Quotation, UUID(qid))
+        user = db.get_one(User, q.created_by)
+        grant(db, user, "quotation.convert", "company")
+        reviewer, _, other = create_user(db, q.company_id, verified=True)
+        for code in ("quotation.create", "customer.view"):
+            grant(db, reviewer, code, "company")
+        for person in (user, reviewer):
+            for code in (
+                "quotation.view_cost",
+                "quotation.margin_finance",
+                "quotation.approve",
+                "quotation.margin_manager",
+            ):
+                grant(db, person, code, "company")
+        for code in ("quotation.margin_configure", "quotation.margin_estimate"):
+            grant(db, user, code, "company")
+
+    def post(who, url, data):
+        return write(client, who, "POST", url, data)
+
+    proposal = dict(
+        effective_from=str(business_date()),
+        minimum_rate="0.20",
+        escalation_amount="500",
+        reason="synthetic",
+        version_no=1,
+    )
+    res = post(maker, rules, proposal)
+    assert res.status_code == 200, res.text
+    endpoint = rules + "/" + res.json()["resource_id"]
+    decision = dict(decision="APPROVED", reason="synthetic", version_no=1)
+    assert post(maker, endpoint, decision).status_code == 403
+    assert post(other, endpoint, decision).status_code == 200
+
+    from dataclasses import replace
+
+    from sqlalchemy import func
+    from yihe_api.quotations import conversion
+    from yihe_api.quotations.models import DocumentRelation, OrderLine, SalesOrder
+
+    quote = f"{URL}/{qid}"
+    endpoint = quote + "/convert-to-order"
+    frozen = client.get(quote, headers=maker).json()
+    data = dict(version_no=1, version_id=frozen["version_id"])
+    assert post(other, endpoint, data).status_code == 403
+    assert post(maker, endpoint, dict(data, approved=True)).status_code == 422
+    assert post(maker, endpoint, dict(data, version_id=str(uuid4()))).status_code == 409
+    assert post(maker, endpoint, data).status_code == 409
+    proof = conversion.Evidence(
+        q.company_id,
+        UUID(data["version_id"]),
+        "accepted",
+        uuid4(),
+        uuid4(),
+        uuid4(),
+        "approved",
+        "not_required",
+        "not_required",
+        0,
+    )
+    monkeypatch.setattr(conversion, "locked_evidence", lambda db, rev: proof)
+    assert post(maker, endpoint, data).status_code == 409
+    base = dict(quotation_version=1, reason="fixture")
+    costs = [dict(line_no=i, estimated_cost="30", basis="fixture") for i in (1, 2)]
+    assert (
+        post(
+            maker,
+            path,
+            dict(base, action="estimate", version_no=0, costs=costs, rebate_claimed=False),
+        ).status_code
+        == 200
+    )
+    assert post(maker, path, dict(base, action="submit", version_no=1)).status_code == 200
+    for change in (
+        dict(state="sent"),
+        dict(credit="unknown"),
+        dict(terms="pending"),
+        dict(special="rejected"),
+        dict(version_id=uuid4()),
+    ):
+        monkeypatch.setattr(
+            conversion, "locked_evidence", lambda db, rev, change=change: replace(proof, **change)
+        )
+        assert post(maker, endpoint, data).status_code == 409
+    monkeypatch.setattr(conversion, "locked_evidence", lambda db, rev: proof)
+    keys = [str(uuid4()), str(uuid4())]
+
+    def send(k):
+        return write(client, maker, "POST", endpoint, data, k)
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(send, keys))
+    assert sorted(x.status_code for x in results) == [201, 409], [x.text for x in results]
+    index = next(i for i, x in enumerate(results) if x.status_code == 201)
+    order = results[index].json()["resource_id"]
+    assert send(keys[index]).headers["Idempotency-Replayed"] == "true"
+    assert (
+        client.get(f"{URL}/orders/{order}/source", headers=maker).json()["version_id"]
+        == data["version_id"]
+    )
+    assert post(maker, quote + "/versions", dict(payload, version_no=1)).status_code == 409
+    with session_factory().begin() as db:
+        row = db.get_one(SalesOrder, UUID(order))
+        assert str(row.amount_incl_tax) == frozen["amount_incl_tax"]
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(DocumentRelation)
+                .where(DocumentRelation.quotation_id == q.id)
+            )
+            == 1
+        )
+        lines = list(
+            db.scalars(
+                select(OrderLine)
+                .where(OrderLine.sales_order_id == row.id)
+                .order_by(OrderLine.line_no)
+            )
+        )
+        assert len(lines) == 2
+        for item, original in zip(lines, frozen["lines"], strict=True):
+            assert str(item.price_snapshot_id) == original["price_snapshot_id"]
+            assert str(item.description_snapshot_id) == original["description_snapshot_id"]
+            assert str(item.adjustment) == original["adjustment"]
+        row.status = "cancelled"
+    assert post(maker, endpoint, data).status_code == 409
+    assert send(keys[index]).json()["resource_id"] == order
