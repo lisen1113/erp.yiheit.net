@@ -327,7 +327,12 @@ def transition(
     principal.require("sales_order.view")
     lock_company(db, principal.user.company_id)
     principal = current_principal(request, db)
-    access(db, principal, id, action)
+    from . import credit
+
+    current = access(db, principal, id, action)
+    profile = (
+        credit.customer_lock(db, principal, current) if action in ("approve", "unapprove") else None
+    )
 
     def work(tx: Session, actor: Actor) -> Success:
         o = access(tx, principal, id, action, True)
@@ -374,7 +379,19 @@ def transition(
                 reference=str(f.reference), observed_at=f.observed_at.isoformat(), gates=f.gates
             )
             if action == "approve" and last:
+                if profile is None:
+                    raise Denied(id, "CREDIT_UNKNOWN")
+                result = credit.check(
+                    tx, request, actor, o, lines, profile, f, data.reason, last.created_by
+                )
+                evidence["credit"] = result
+                evidence["gates"] = {
+                    **f.gates,
+                    "credit": "exception_approved" if result["approval"] else "passed",
+                }
                 evidence["applicant"] = str(last.created_by)
+            if action == "unapprove":
+                credit.release(tx, request, actor, o, data.reason)
             if action == "sync" and last:
                 event_id = f.reference
                 if tx.scalar(events(o).where(OrderEvent.event_id == event_id)):
