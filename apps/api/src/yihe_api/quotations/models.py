@@ -233,3 +233,21 @@ class DocumentRelation(Record, Base):
     target_type: Mapped[str] = mapped_column(String(32), index=True)
     relation_type: Mapped[str] = mapped_column(String(32))
     evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class OrderEvent(Record, Base):
+    __tablename__ = "sales_order_event"
+    __table_args__ = (
+        reference("sales_order_id", "sales_order"),
+        UniqueConstraint("company_id", "sales_order_id", "version_no"),
+        UniqueConstraint("company_id", "sales_order_id", "event_id"),
+        CheckConstraint("version_no > 1 AND length(trim(reason))>0", name="valid"),
+    )
+    sales_order_id: Mapped[UUID]
+    event_id: Mapped[UUID | None]
+    action: Mapped[str] = mapped_column(String(20))
+    previous: Mapped[str] = mapped_column(String(20))
+    current: Mapped[str] = mapped_column(String(20))
+    approval: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(String(500))
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
