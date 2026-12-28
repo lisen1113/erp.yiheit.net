@@ -304,6 +304,7 @@ type LockItem={line_id:string;warehouse_id:string;quantity:string;serial_id?:str
 type Locks={version_no:number;logistics:string;lines:{line_id:string;line_no:number;sku_id:string;quantity:string;reserved:string}[];active:(LockItem&{id:string;expired:boolean;expires_at?:string})[]}
 function ReservationPanel({path,headers,busy,run,reload}:MarginProps & {path:string;reload:()=>Promise<void>}){
  const [info,setInfo]=useState<Locks>();
+ const [conflict,setConflict]=useState("");
  const [batch,setBatch]=useState<LockItem[]>([]);
  const [item,setItem]=useState<LockItem>({line_id:"",warehouse_id:"",quantity:"1"});
  const [expires,setExpires]=useState("");
@@ -320,7 +321,14 @@ function ReservationPanel({path,headers,busy,run,reload}:MarginProps & {path:str
   void run(async()=>{
     if(retry.current?.signature!==signature)
       retry.current={signature,...createIdempotentOperation(url,{method:"POST",headers:headers(),body})};
-    await retry.current.send();
+    try {await retry.current.send()} catch(e){
+      if(e instanceof ApiRequestError && e.status===409){
+        retry.current=null;
+        setConflict(e.fieldErrors.map(x=>x.message).join(" · ")||"请重新读取订单预留")
+      }
+      throw e
+    }
+    setConflict("");
     setInfo(undefined);setBatch([]);setNote("");await reload()
   })
  }
@@ -328,6 +336,7 @@ function ReservationPanel({path,headers,busy,run,reload}:MarginProps & {path:str
    setInfo(undefined);setBatch([]);setInfo((await apiRequest<Locks>(`${path}/reservations` as `/api/${string}`,{headers:headers()})).data)
  })}>读取订单预留</Button>}>
  <p>订单预留不代表实际库存。库存或履约数据待核验时不能锁库。每台序列号商品单独添加一行。</p>
+ {conflict&&<Alert type="error" message={conflict}/>}
  {info&&<Space direction="vertical" style={{width:"100%"}}>
  <strong>预留进度 · {info.logistics} · v{info.version_no}</strong>
  <Input placeholder="锁定或释放原因（必填）" maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/>

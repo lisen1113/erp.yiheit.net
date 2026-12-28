@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
-from yihe_api.errors import ErrorCode
+from yihe_api.errors import ErrorCode, FieldCode, FieldError
 from yihe_api.idempotency.service import FinalFailure, Success
 from yihe_api.master_data.router import Idempotency
 from yihe_api.products.models import ProductSKU
@@ -298,36 +298,48 @@ def apply(
     for (wid, sid), part in sorted(grouped.items()):
         serials = sorted(x.serial_id for x in part if x.serial_id)
         delta = sum((Decimal(x.quantity) for x in part), ZERO) * (1 if reserve else -1)
-        stock = locked_stock(db, company, wid, sid, serials)
-        held = list(
-            db.scalars(
-                select(R)
-                .where(
-                    R.company_id == company,
-                    R.warehouse_id == wid,
-                    R.sku_id == sid,
-                    R.status == "active",
+        try:
+            stock = locked_stock(db, company, wid, sid, serials)
+            held = list(
+                db.scalars(
+                    select(R)
+                    .where(
+                        R.company_id == company,
+                        R.warehouse_id == wid,
+                        R.sku_id == sid,
+                        R.status == "active",
+                    )
+                    .order_by(R.id)
+                    .with_for_update()
                 )
-                .order_by(R.id)
-                .with_for_update()
             )
-        )
-        now = db.execute(select(func.clock_timestamp())).scalar_one()
-        if reserve and any(y.expires_at and y.expires_at <= now for y in held):
-            raise Denied(o.id, "EXPIRED_RELEASE_REQUIRED")
-        if reserve and any(y.serial_id in serials for y in held):
-            raise Denied(o.id, "SN_RESERVED")
-        checked = validate(
-            stock,
-            (company, wid, sid),
-            now,
-            sum((y.quantity for y in held), ZERO),
-            delta,
-            serials,
-            o.id,
-        )
-        if not adjust(db, checked, delta, serials):
-            raise Denied(o.id, "STALE_STOCK")
+            now = db.execute(select(func.clock_timestamp())).scalar_one()
+            if reserve and any(y.expires_at and y.expires_at <= now for y in held):
+                raise Denied(o.id, "EXPIRED_RELEASE_REQUIRED")
+            if reserve and any(y.serial_id in serials for y in held):
+                raise Denied(o.id, "SN_RESERVED")
+            checked = validate(
+                stock,
+                (company, wid, sid),
+                now,
+                sum((y.quantity for y in held), ZERO),
+                delta,
+                serials,
+                o.id,
+            )
+            if not adjust(db, checked, delta, serials):
+                raise Denied(o.id, "STALE_STOCK")
+        except Denied as exc:
+            positions = sorted({lines[x.line_id].line_no for x in part})
+            exc.fields = [
+                FieldError(
+                    field=f"lines.{n}",
+                    code=FieldCode.INVALID_VALUE,
+                    message=f"订单行 {n}：{exc.reason}",
+                )
+                for n in positions
+            ]
+            raise
         for item in part:
             quantity = Decimal(item.quantity)
             if old:
@@ -418,7 +430,16 @@ def change(
     access(db, p, id, action)
 
     def work(tx: Session, actor: Actor) -> Success:
-        return apply(tx, access(tx, p, id, action, True), data, request, actor)
+        try:
+            return apply(tx, access(tx, p, id, action, True), data, request, actor)
+        except Denied as exc:
+            if not exc.fields:
+                exc.fields = [
+                    FieldError(
+                        field="reservation", code=FieldCode.INVALID_VALUE, message=exc.reason
+                    )
+                ]
+            raise
 
     return execute(
         db,

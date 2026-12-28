@@ -820,7 +820,12 @@ def test_reservation_race(draft, monkeypatch, stock_tables, mode):
     monkeypatch.setattr(rs, "adjust", adjust)
     multi = body(0)
     multi["items"].append(dict(multi["items"][0], line_id=str(lines[1].id)))
-    assert write(client, workers[0], "POST", paths[0] + "/reserve", multi).status_code == 409
+    key = str(uuid4())
+    for _ in range(2):
+        conflict = write(client, workers[0], "POST", paths[0] + "/reserve", multi, key)
+        assert conflict.status_code == 409
+        assert [x["field"] for x in conflict.json()["field_errors"]] == ["lines.1", "lines.2"]
+
     assert not view(0)["active"]
     for count in (2, 10):
         barrier = Barrier(count)
@@ -868,3 +873,69 @@ def test_reservation_race(draft, monkeypatch, stock_tables, mode):
         with session_factory().begin() as db:
             assert db.scalar(text("SELECT held FROM t036_balance")) == 0
             assert db.scalar(text("SELECT status FROM t036_serial")) == "available"
+
+    # Opposite item order on two warehouses, with a failure on the final balance.
+    if mode == "quantity":
+        wid2 = uuid4()
+        with session_factory().begin() as db:
+            db.add(
+                Warehouse(
+                    id=wid2,
+                    company_id=company,
+                    warehouse_no="TEST2",
+                    name="Second",
+                    created_by=user.id,
+                    updated_by=user.id,
+                )
+            )
+            db.execute(
+                text("INSERT INTO t036_balance VALUES(:c,:w,:s,1,0,1)"),
+                dict(c=company, w=wid2, s=sku),
+            )
+
+        def both(j):
+            b = body(j)
+            b["items"].append(
+                dict(b["items"][0], line_id=str(orders[j][1][1].id), warehouse_id=str(wid2))
+            )
+            if j:
+                b["items"].reverse()
+            return write(client, workers[j], "POST", paths[j] + "/reserve", b)
+
+        def fail_last(db, f, delta, serials):
+            return f.warehouse != max(wid, wid2) and adjust(db, f, delta, serials)
+
+        monkeypatch.setattr(rs, "adjust", fail_last)
+        assert both(0).status_code == 409
+        with session_factory().begin() as db:
+            assert db.scalar(text("SELECT sum(held) FROM t036_balance")) == 0
+        assert not view(0)["active"]
+        monkeypatch.setattr(rs, "adjust", adjust)
+        with ThreadPoolExecutor(2) as pool:
+            result = list(pool.map(both, [0, 1]))
+        assert sorted(x.status_code for x in result) == [200, 409]
+        winner = next(j for j, x in enumerate(result) if x.status_code == 200)
+        assert view(winner)["logistics"] == "已锁定"
+    else:
+        winner = 0
+        assert send(winner, str(uuid4())).status_code == 200
+    # Only the reservation terminal transition is simulated. No shipment is posted.
+    entry = view(winner)["active"][0]
+    rid = UUID(entry["id"])
+    start = Barrier(2)
+
+    def terminal(consumed):
+        start.wait(timeout=20)
+        with session_factory().begin() as db:
+            row = db.get_one(rs.R, rid, with_for_update=True)
+            try:
+                rs.finish(row, user.id, datetime.now(UTC), consumed)
+            except rs.FinalFailure:
+                return False
+            db.flush()
+            return True
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(terminal, [False, True])) == [False, True]
+    with pytest.raises(IntegrityError), session_factory().begin() as db:
+        db.execute(text("UPDATE stock_reservation SET status='active' WHERE id=:id"), dict(id=rid))
