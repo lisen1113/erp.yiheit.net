@@ -986,3 +986,46 @@ def test_quotation_print(draft, monkeypatch):
     assert post(path + "/render", data).json()["resource_id"] == original
     with session_factory().begin() as db:
         assert print_data.process(db, lambda *_: pdf)
+
+    from sqlalchemy.exc import DBAPIError
+
+    with pytest.raises(DBAPIError), session_factory().begin() as db:
+        db.execute(text("DELETE FROM document_render WHERE job_id=:id"), {"id": UUID(original)})
+    with pytest.raises(DBAPIError), session_factory().begin() as db:
+        db.execute(
+            text("UPDATE document_render SET sha256='bad' WHERE job_id=:id"), {"id": UUID(original)}
+        )
+    assert client.get(target + "/pdf", headers=maker).content == pdf
+
+
+def test_template_freeze(draft):
+    from sqlalchemy.exc import DBAPIError
+
+    client, maker, _, payload = draft
+    with session_factory().begin() as db:
+        sku = db.get_one(ProductSKU, UUID(str(payload["lines"][0]["sku_id"])))
+        grant(db, db.get_one(User, sku.created_by), "template.manage", "company")
+
+    def publish(n):
+        return write(
+            client,
+            maker,
+            "POST",
+            "/api/v1/quotation-templates/publish",
+            {"language": "zh", "version_no": n, "show_sku": bool(n)},
+            str(uuid4()),
+        )
+
+    first = publish(0)
+    assert first.status_code == 200, first.text
+    saved = write(client, maker, "POST", URL, payload, str(uuid4()))
+    path = URL + "/" + saved.json()["resource_id"]
+    assert publish(0).status_code == 409
+    assert publish(1).status_code == 200
+    h = client.get(path, headers=maker).json()["header"]
+    assert h["edition"] == 1 and not h["show_sku"]
+    with pytest.raises(DBAPIError), session_factory().begin() as db:
+        db.execute(
+            text("UPDATE print_template SET show_sku=true WHERE id=:id"),
+            {"id": UUID(first.json()["resource_id"])},
+        )

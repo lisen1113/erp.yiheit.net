@@ -412,7 +412,7 @@ def read_quote(
         tax_inclusive=rev.tax_inclusive,
         contact_id=rev.contact_id,
         bank_snapshot_id=rev.bank_snapshot_id,
-        header=rev.header,
+        header={k: v for k, v in rev.header.items() if k != "logo"},
         **amounts_dict(rev),
         lines=[
             dict(

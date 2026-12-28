@@ -6,7 +6,7 @@ import { createAuthSession } from "../../lib/auth-session";
 import { apiRequest, ApiRequestError, createIdempotentOperation } from "../../lib/api-client";
 
 type Quote = components["schemas"]["QuoteInput"];
-type Result = Quote & {version_id:string;header:{language:string;payment_terms:string;delivery_terms:string};id:string;quote_no:string;version_no:number;quote_date:string;amount_excl_tax:string;tax_amount:string;amount_incl_tax:string};
+type Result = Quote & {version_id:string;header:{project?:string;language:string;payment_terms:string;delivery_terms:string};id:string;quote_no:string;version_no:number;quote_date:string;amount_excl_tax:string;tax_amount:string;amount_incl_tax:string};
 type Option = {label:string;value:string};
 type Login = {username:string; password:string; otp:string};
 const base = "/api/v1/quotations";
@@ -82,7 +82,7 @@ export default function Quotations(){
  async function open(id:string,v=""){
    const res=await apiRequest<Result>(`/api/v1/quotations/${encodeURIComponent(id)}${v?"?version_no="+encodeURIComponent(v):""}`,{headers:headers()});
    const q=res.data;setSaved(q);setLookup(id);setVersion(String(q.version_no));
-   form.resetFields();form.setFieldsValue({customer_id:q.customer_id,language:q.header.language,payment_terms:q.header.payment_terms,delivery_terms:q.header.delivery_terms,tax_inclusive:q.tax_inclusive,valid_until:q.valid_until,lines:q.lines.map(({sku_id,quantity,unit_price})=>({sku_id,quantity,unit_price}))});
+   form.resetFields();form.setFieldsValue({customer_id:q.customer_id,language:q.header.language,project:q.header.project,payment_terms:q.header.payment_terms,delivery_terms:q.header.delivery_terms,tax_inclusive:q.tax_inclusive,valid_until:q.valid_until,lines:q.lines.map(({sku_id,quantity,unit_price})=>({sku_id,quantity,unit_price}))});
    await customer(q.customer_id);form.setFieldValue("contact_id",q.contact_id);
  }
  async function save(v:Quote){
@@ -125,6 +125,7 @@ export default function Quotations(){
  <Form.Item label="联系人" name="contact_id"><Select allowClear style={{width:160}} options={contacts}/></Form.Item>
  <Form.Item label="有效至" name="valid_until"><Input type="date"/></Form.Item>
  <Form.Item label="成交单价口径" name="tax_inclusive"><Select options={[{value:true,label:"含税"},{value:false,label:"未税"}]}/></Form.Item>
+ <Form.Item label="项目" name="project"><Input maxLength={150}/></Form.Item>
  <Form.Item label="描述语言" name="language"><Select options={[{value:"zh",label:"中文"},{value:"en",label:"英文"}]}/></Form.Item>
  </Space>
  <Form.Item name="company_bank_account_id" label="收款账户 ID（授权时选填，修订需重新确认）"><Input/></Form.Item>
