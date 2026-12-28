@@ -251,3 +251,26 @@ class OrderEvent(Record, Base):
     approval: Mapped[str] = mapped_column(String(20))
     reason: Mapped[str] = mapped_column(String(500))
     evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class CreditEvent(Record, Base):
+    __tablename__ = "sales_credit_event"
+    __table_args__ = (
+        reference("sales_order_id", "sales_order"),
+        reference("customer_id", "customer_profile"),
+        UniqueConstraint("company_id", "token", "kind"),
+        CheckConstraint(
+            "currency_code='CNY' AND kind in ('request','decision','hold','release') "
+            "AND order_version>0 AND amount>=0 AND length(trim(reason))>0",
+            name="valid",
+        ),
+    )
+    sales_order_id: Mapped[UUID] = mapped_column(index=True)
+    customer_id: Mapped[UUID] = mapped_column(index=True)
+    order_version: Mapped[int]
+    token: Mapped[UUID]
+    kind: Mapped[str] = mapped_column(String(16))
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency_code: Mapped[str] = mapped_column(String(3), server_default="CNY")
+    reason: Mapped[str] = mapped_column(String(500))
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)

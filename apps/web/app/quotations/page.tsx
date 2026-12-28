@@ -234,7 +234,10 @@ function OrderPanel({id,headers,run,busy}:MarginProps & {id:string}){
    void run(async()=>{
      if(retryOrder.current?.signature!==signature)
        retryOrder.current={signature,...createIdempotentOperation(`${path}/${action}`,{method:"POST",headers:headers(),body})};
-     await retryOrder.current.send();
+     try {await retryOrder.current.send()} catch(e) {
+       if(e instanceof ApiRequestError && e.status===409) retryOrder.current=null;
+       throw e
+     }
      setReason("");setState(undefined);await load();
    })
  }
@@ -247,10 +250,51 @@ function OrderPanel({id,headers,run,busy}:MarginProps & {id:string}){
  <Alert type="info" message="审核须重新核验信控。履约和关闭须有对应凭据，待核验时相关操作将被阻止。"/>
  {actions[state.status]&&<Space wrap><Input maxLength={500} placeholder="操作原因（必填）" value={reason} onChange={e=>setReason(e.target.value)}/>
  {actions[state.status].map(a=><Button key={a} danger={["void","unapprove","close"].includes(a)} disabled={busy||!reason.trim()} onClick={()=>apply(a)}>{show(a)}</Button>)}</Space>}
+ <CreditReview key={state.version_no} path={path} version={state.version_no} run={run} busy={busy} headers={headers}/>
  <Table rowKey="version_no" size="small" dataSource={state.history} columns={[
  {title:"版本",dataIndex:"version_no"},{title:"操作",dataIndex:"action",render:show},
  {title:"原状态",dataIndex:"previous",render:show},{title:"新状态",dataIndex:"current",render:show},
  {title:"操作人",dataIndex:"actor"},{title:"时间",dataIndex:"at"}]}/>
  </Space>}
+ </Card>
+}
+
+type CreditRecord={
+ kind:"request"|"decision"|"hold"|"release"; request_id:string; version_no:number;
+ actor:string;at:string;reason:string;limit?:string;ar?:string;used?:string;net?:string;
+ total?:string;excess?:string;overdue?:string;approved?:boolean;until?:string
+}
+function CreditReview({path,version,busy,headers,run}:MarginProps & {path:string;version:number}){
+ const [items,setItems]=useState<CreditRecord[]>([]);
+ const [reason,setReason]=useState("");
+ const [until,setUntil]=useState("");
+ const load=async()=>{
+   setItems([]);
+   setItems((await apiRequest<CreditRecord[]>(`${path}/credit/history` as `/api/${string}`,{headers:headers()})).data)
+ };
+ const current=items.find(x=>x.version_no===version&&x.kind==="request");
+ const pending=current&&!items.some(x=>x.kind==="decision"&&x.request_id===current.request_id);
+ function decide(decision:"approve"|"reject"){
+   if(!current)return;
+   void run(async()=>{
+     const body=JSON.stringify({request_id:current.request_id,decision,reason:reason.trim(),
+       version_no:version,valid_until:decision==="approve"?new Date(until+":00+08:00").toISOString():null});
+     await createIdempotentOperation(`${path}/credit/decision` as `/api/${string}`,{method:"POST",headers:headers(),body}).send();
+     setReason("");setUntil("");await load()
+   })
+ }
+ return <Card size="small" title="客户信控 · 含税人民币" extra={<Button disabled={busy} onClick={()=>void run(load)}>查询信控记录</Button>}>
+ <p>超限时请查询专项申请。财务批准后仍须重新审核订单。没有记录不代表可用额度充足。</p>
+ {pending&&current&&<Space direction="vertical">
+ <strong>待审申请 {current.request_id} · 超限 ¥{current.excess}</strong>
+ <span>额度 {current.limit}　未结应收 {current.ar}（含逾期 {current.overdue}）　其他占用 {current.used}　本单 {current.net}　预计占用 {current.total}</span>
+ <Space wrap><Input placeholder="审批原因" value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/>
+ <label>批准有效至（北京时间）<input type="datetime-local" value={until} onChange={e=>setUntil(e.target.value)}/></label>
+ <Button disabled={busy||!reason.trim()||!until} onClick={()=>decide("approve")}>批准本次超限</Button>
+ <Button danger disabled={busy||!reason.trim()} onClick={()=>decide("reject")}>驳回申请</Button></Space></Space>}
+ {items.length>0&&<Table size="small" rowKey={x=>x.kind+x.request_id} dataSource={items} columns={[
+ {title:"版本",dataIndex:"version_no"},{title:"事项",render:(_,x)=>x.kind==="decision"?(x.approved?"批准":"驳回"):({request:"申请",hold:"占用",release:"释放"})[x.kind]},
+ {title:"预计占用",dataIndex:"total"},{title:"超限",dataIndex:"excess"},{title:"原因",dataIndex:"reason"},
+ {title:"操作人",dataIndex:"actor"},{title:"时间",dataIndex:"at"},{title:"有效至",dataIndex:"until"}]}/>}
  </Card>
 }

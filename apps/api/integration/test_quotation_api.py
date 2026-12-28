@@ -304,50 +304,54 @@ def test_margin_flow(draft):
         db.execute(text("DELETE FROM margin_event"))
 
 
-def build_converted(draft, monkeypatch, lifecycle=False):
+def build_converted(draft, monkeypatch, lifecycle=False, existing=None):
     from yihe_api.pricing.policy import business_date
     from yihe_api.quotations.models import Quotation
 
     client, maker, _, payload = draft
     payload["valid_until"] = str(business_date())
-    payload["lines"] *= 2
+    payload["lines"] = payload["lines"][:1] * 2
     qid = write(client, maker, "POST", URL, payload).json()["resource_id"]
     path = f"{URL}/{qid}/margin"
     rules = URL + "/margin/rules"
     with session_factory().begin() as db:
         q = db.get_one(Quotation, UUID(qid))
         user = db.get_one(User, q.created_by)
-        grant(db, user, "quotation.convert", "company")
-        reviewer, _, other = create_user(db, q.company_id, verified=True)
-        for code in ("quotation.create", "customer.view"):
-            grant(db, reviewer, code, "company")
-        for person in (user, reviewer):
-            for code in (
-                "quotation.view_cost",
-                "quotation.margin_finance",
-                "quotation.approve",
-                "quotation.margin_manager",
-            ):
-                grant(db, person, code, "company")
-        for code in ("quotation.margin_configure", "quotation.margin_estimate"):
-            grant(db, user, code, "company")
+        if existing:
+            reviewer, other = existing
+        else:
+            grant(db, user, "quotation.convert", "company")
+            reviewer, _, other = create_user(db, q.company_id, verified=True)
+            for code in ("quotation.create", "customer.view"):
+                grant(db, reviewer, code, "company")
+            for person in (user, reviewer):
+                for code in (
+                    "quotation.view_cost",
+                    "quotation.margin_finance",
+                    "quotation.approve",
+                    "quotation.margin_manager",
+                ):
+                    grant(db, person, code, "company")
+            for code in ("quotation.margin_configure", "quotation.margin_estimate"):
+                grant(db, user, code, "company")
 
     def post(who, url, data):
         return write(client, who, "POST", url, data)
 
-    proposal = dict(
-        effective_from=str(business_date()),
-        minimum_rate="0.20",
-        escalation_amount="500",
-        reason="synthetic",
-        version_no=1,
-    )
-    res = post(maker, rules, proposal)
-    assert res.status_code == 200, res.text
-    endpoint = rules + "/" + res.json()["resource_id"]
-    decision = dict(decision="APPROVED", reason="synthetic", version_no=1)
-    assert post(maker, endpoint, decision).status_code == 403
-    assert post(other, endpoint, decision).status_code == 200
+    if not existing:
+        proposal = dict(
+            effective_from=str(business_date()),
+            minimum_rate="0.20",
+            escalation_amount="500",
+            reason="synthetic",
+            version_no=1,
+        )
+        res = post(maker, rules, proposal)
+        assert res.status_code == 200, res.text
+        endpoint = rules + "/" + res.json()["resource_id"]
+        decision = dict(decision="APPROVED", reason="synthetic", version_no=1)
+        assert post(maker, endpoint, decision).status_code == 403
+        assert post(other, endpoint, decision).status_code == 200
 
     from dataclasses import replace
 
@@ -523,6 +527,12 @@ def test_order_state(draft, monkeypatch, undo):
 
     original = lc.locked_facts
     monkeypatch.setattr(lc, "locked_facts", provider)
+    from yihe_api.quotations import credit
+
+    act("approve", other, 409)
+    monkeypatch.setattr(credit, "locked_ledger", _ledger)
+    with session_factory().begin() as db:
+        set_limit(db, draft[3]["customer_id"], "220")
     act("approve", other)
     monkeypatch.setattr(lc, "locked_facts", original)
     act("sync", other, 409)
@@ -547,3 +557,113 @@ def test_order_state(draft, monkeypatch, undo):
         act("close", other)
         assert read()["status"] == "closed"
     act("submit", maker, 409)
+
+
+def _ledger(db, o):
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from yihe_api.quotations import credit
+
+    now = datetime.now(UTC)
+    converted = {
+        UUID(x["id"]): Decimal("0") for h in credit.holds(db, o) for x in h.evidence["lines"]
+    }
+    return credit.Ledger(
+        o.company_id,
+        o.customer_id,
+        o.id,
+        o.version_no,
+        o.amount_incl_tax,
+        o.payment_term_days,
+        uuid4(),
+        now,
+        now + timedelta(minutes=1),
+        True,
+        {},
+        converted,
+    )
+
+
+def set_limit(db, customer, value):
+    from decimal import Decimal
+
+    from yihe_api.master_data.customer_models import CustomerProfile
+    from yihe_api.master_data.models import BusinessPartner
+
+    p = db.get_one(CustomerProfile, UUID(customer))
+    db.get_one(BusinessPartner, p.business_partner_id).credit_limit = Decimal(value)
+
+
+def test_concurrent_customer_credit(draft, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from yihe_api.quotations import credit, lifecycle
+
+    client, maker, other, user, reviewer, first, _ = build_converted(draft, monkeypatch, True)
+    second = build_converted(draft, monkeypatch, True, (reviewer, other))[5]
+    with session_factory().begin() as db:
+        set_limit(db, draft[3]["customer_id"], "300")
+        third, _, finance = create_user(db, user.company_id, verified=True)
+        grant(db, third, "customer.view", "company")
+        for person in (db.get_one(User, user.id), db.get_one(User, reviewer.id), third):
+            for code in "view submit approve credit_view credit_approve".split():
+                grant(db, person, "sales_order." + code, "company")
+    monkeypatch.setattr(credit, "locked_ledger", _ledger)
+
+    def facts(db, o, action):
+        return lifecycle.Facts(
+            o.company_id,
+            o.customer_id,
+            o.id,
+            o.version_no,
+            o.amount_incl_tax,
+            o.payment_term_days,
+            uuid4(),
+            datetime.now(UTC),
+            {g: "passed" for g in lifecycle.GATES.get(action, ())},
+        )
+
+    monkeypatch.setattr(lifecycle, "locked_facts", facts)
+    paths = ["/api/v1/sales-orders/" + x for x in [first, second]]
+    keys = [str(uuid4()), str(uuid4())]
+    for path in paths:
+        res = write(client, maker, "POST", path + "/submit", dict(version_no=1, reason="fixture"))
+        assert res.status_code == 200, res.text
+    payload = dict(version_no=2, reason="fixture")
+
+    def send(i):
+        return write(client, other, "POST", paths[i] + "/approve", payload, keys[i])
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(send, [0, 1]))
+    codes = [x.status_code for x in results]
+    assert sorted(codes) == [200, 409], [x.text for x in results]
+    i = codes.index(409)
+    path = paths[i]
+    token = results[i].headers["X-Approval-Request-Id"]
+    assert send(i).headers["X-Approval-Request-Id"] == token
+    assert send(1 - i).headers["Idempotency-Replayed"] == "true"
+
+    def log():
+        return client.get(path + "/credit/history", headers=finance).json()
+
+    assert len(log()) == 1 and log()[0]["excess"] == "140.00", log()
+    data = dict(
+        payload,
+        request_id=token,
+        decision="approve",
+        valid_until=(datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+    )
+    for who in [maker, other]:
+        assert write(client, who, "POST", path + "/credit/decision", data).status_code == 403
+    key = str(uuid4())
+    for _ in range(2):
+        res = write(client, finance, "POST", path + "/credit/decision", data, key)
+        assert res.status_code == 200, res.text
+    assert client.get(path, headers=other).json()["status"] == "pending_approval"
+    assert send(i).status_code == 409
+    keys[i] = str(uuid4())
+    res = send(i)
+    assert res.status_code == 200, res.text
+    assert [x["kind"] for x in log()] == ["hold", "decision", "request"]
