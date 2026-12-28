@@ -322,3 +322,60 @@ class Reservation(Record, Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     parent_id: Mapped[UUID | None]
     source_id: Mapped[UUID]
+
+
+class PrintRecord(IdentityMixin, CompanyScopeMixin, AuditMixin):
+    pass
+
+
+class PrintTemplate(PrintRecord, Base):
+    __tablename__ = "print_template"
+    __table_args__ = (
+        UniqueConstraint("company_id", "language", "edition"),
+        CheckConstraint("language in ('zh','en') AND edition>0", name="layout"),
+    )
+    language: Mapped[str]
+    edition: Mapped[int]
+    show_sku: Mapped[bool]
+    published: Mapped[bool]
+    logo: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class PrintJob(PrintRecord, Base):
+    __tablename__ = "print_job"
+    __table_args__ = (
+        reference("revision_id", "quotation_version"),
+        UniqueConstraint("company_id", "id"),
+        Index(
+            "uq_quote_original",
+            "revision_id",
+            unique=True,
+            postgresql_where=text("kind='original'"),
+        ),
+        CheckConstraint(
+            "kind in ('preview','original','copy') and status in ('queued','ready','failed')",
+            name="print_state",
+        ),
+    )
+    revision_id: Mapped[UUID]
+    kind: Mapped[str]
+    code: Mapped[str] = mapped_column(unique=True)
+    trace_id: Mapped[str]
+    status: Mapped[str]
+    attempts: Mapped[int]
+    error: Mapped[str | None]
+    source_id: Mapped[UUID | None] = mapped_column(ForeignKey("print_job.id"))
+    invalid_reason: Mapped[str | None]
+
+
+class DocumentRender(PrintRecord, Base):
+    __tablename__ = "document_render"
+    __table_args__ = (
+        reference("job_id", "print_job"),
+        UniqueConstraint("job_id"),
+    )
+    job_id: Mapped[UUID]
+    sha256: Mapped[str]
+    file_key: Mapped[str] = mapped_column(unique=True)
+    pdf: Mapped[bytes] = mapped_column(deferred=True)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)

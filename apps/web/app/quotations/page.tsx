@@ -114,6 +114,7 @@ export default function Quotations(){
  <Button disabled={busy||!order} onClick={()=>void run(traceOrder)}>查询来源报价版本</Button>{source&&<span>订单号 {source}</span>}
  </Space></Card>
  {order&&<OrderPanel id={order} key={order} headers={headers} run={run} busy={busy}/>}
+ {saved&&<PrintPanel key={saved.version_id} saved={saved} headers={headers} run={run}/>}
  {saved&&<Card title={saved.quote_no+" · v"+saved.version_no+" · "+saved.quote_date}>
  <Table rowKey="key" pagination={false} dataSource={saved.lines.map((x,i)=>({...x,key:i}))} columns={["sku_no","description","quantity","unit_price","tax_rate","amount_excl_tax","tax_amount","amount_incl_tax","adjustment"].map((k,i)=>({dataIndex:k,title:["SKU","描述","数量","单价","税率","未税","税额","含税","尾差"][i]}))}/>
  未税 {saved.amount_excl_tax}　税额 {saved.tax_amount}　含税合计 ¥{saved.amount_incl_tax}</Card>}
@@ -359,5 +360,55 @@ function ReservationPanel({path,headers,busy,run,reload}:MarginProps & {path:str
  {title:"释放量",render:(_,x)=><Input style={{width:100}} value={amounts[x.id]??x.quantity} onChange={e=>setAmounts({...amounts,[x.id]:e.target.value})}/>},
  {title:"操作",render:(_,x)=><Button disabled={busy||!note.trim()} onClick={()=>submit(x)}>释放</Button>}]}/>
  </Space>}
+ </Card>
+}
+
+type PrintRow={id:string;kind:string;code:string;status:string;version_no:number;sha256?:string;missing:string[];invalidated:boolean};
+type Edition={language:string;edition:number;logo_ready:boolean};
+function PrintPanel({saved,headers,run}:{saved:Result;headers:()=>HeadersInit;run:(fn:()=>Promise<void>)=>Promise<void>}){
+ const [rows,setRows]=useState<PrintRow[]>([]);
+ const [reason,setReason]=useState("");
+ const [lang,setLang]=useState("zh");
+ const [templates,setTemplates]=useState<Edition[]>();
+ const [sku,setSku]=useState(false);
+ const prefix=`/api/v1/documents/quotation/${saved.id}` as const;
+ const refresh=async()=>setRows((await apiRequest<PrintRow[]>(`${base}/${saved.id}/prints?revision_id=${saved.version_id}`,{headers:headers()})).data);
+ const list=async()=>setTemplates((await apiRequest<Edition[]>("/api/v1/quotation-templates",{headers:headers()})).data);
+ function submit(path:`/api/${string}`,value:object){
+   void run(async()=>{
+     await createIdempotentOperation(path,{method:"POST",headers:headers(),body:JSON.stringify(value)}).send();
+     if(path.endsWith("/publish"))await list();else await refresh();
+   });
+ }
+ function request(preview:boolean,copy?:string){
+    submit(`${prefix}/${preview?"print-preview":"render"}`,{revision_id:saved.version_id,version_no:saved.version_no,copy_of:copy});
+ }
+ async function download(row:PrintRow){
+   const res=await fetch(`/api/v1/document-renders/${row.id}/pdf`,{headers:headers(),cache:"no-store"});
+   if(!res.ok)throw new Error();
+   const bytes=await res.arrayBuffer();
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+   if(hash!==row.sha256)throw new Error();
+   const a=document.createElement("a");
+   a.href=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+   a.download=row.code+".pdf";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }
+ const edition=templates?.find(t=>t.language===lang);
+ return <Card title="报价 PDF · 版本与校验">
+ <Space wrap><Button onClick={()=>request(true)}>水印预览</Button><Button onClick={()=>request(false)}>申请正式原件</Button>
+ <Button onClick={()=>void run(refresh)}>刷新打印记录</Button>
+ <Input placeholder="原件失效原因" value={reason} onChange={e=>setReason(e.target.value)}/></Space>
+ <p>完整审批或正式资料缺失时仅可预览。下载前自动核对 SHA-256。</p>
+ {rows.map(r=><Card key={r.id} size="small" title={r.kind+" · "+(r.invalidated?"已失效":r.status)}>
+ 校验码 {r.code}　SHA-256 {r.sha256??"—"}
+ {r.missing.length>0&&<p>正式版缺项 {r.missing.join("、")}</p>}
+ {r.status==="ready"&&<Space wrap><Button onClick={()=>void run(()=>download(r))}>校验并下载</Button>
+ {r.kind==="original"&&<><Button onClick={()=>request(false,r.id)}>生成状态副本</Button>
+ <Button danger disabled={!reason.trim()||r.invalidated} onClick={()=>submit(`/api/v1/document-renders/${r.id}/invalidate`,{version_no:r.version_no,reason})}>失效原件</Button></>}</Space>}</Card>)}
+ <Button onClick={()=>void run(list)}>管理模板</Button>
+ {templates&&<Space wrap><Select value={lang} options={[{label:"中文",value:"zh"},{label:"English",value:"en"}]} onChange={setLang}/>
+ 当前版本 {edition?.edition??0} · {edition?.logo_ready?"已有标志":"待核准标志"}
+ <label><input type="checkbox" checked={sku} onChange={e=>setSku(e.target.checked)}/>显示内部编码</label>
+ <Button onClick={()=>submit("/api/v1/quotation-templates/publish",{language:lang,show_sku:sku,version_no:edition?.edition??0})}>发布新版（仅影响后续保存）</Button></Space>}
  </Card>
 }
