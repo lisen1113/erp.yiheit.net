@@ -368,6 +368,12 @@ def transition(
                 .with_for_update()
             )
         )
+        if action in ("close", "unapprove", "void", "sync"):
+            from .reservation import active
+
+            held = active(tx, o.company_id, [line.id for line in lines])
+            if action != "sync" and (held or any(line.reserved_qty for line in lines)):
+                raise Denied(id, "ACTIVE_RESERVATION")
         if action in ("submit", "approve"):
             source_check(tx, o, lines, principal, action == "approve")
         steps = [target]
@@ -397,6 +403,8 @@ def transition(
                 if tx.scalar(events(o).where(OrderEvent.event_id == event_id)):
                     raise Denied(id, "DUPLICATE_EVENT")
                 steps = progress(o, lines, f, last)
+                if any(f.delivered[line.id] + line.reserved_qty > line.quantity for line in lines):
+                    raise Denied(id, "UNCONSUMED_RESERVATION")
                 evidence.update(
                     sequence=f.sequence, delivered={str(k): str(v) for k, v in f.delivered.items()}
                 )

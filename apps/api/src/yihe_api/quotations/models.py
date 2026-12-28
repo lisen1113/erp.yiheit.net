@@ -1,9 +1,19 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, UniqueConstraint, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -192,6 +202,7 @@ class OrderLine(Record, Totals, Base):
         reference("sales_order_id", "sales_order"),
         reference("sku_id", "product_sku"),
         reference("tax_version_id", "tax_rate_version"),
+        UniqueConstraint("company_id", "id", "sku_id", name="uq_order_line_sku"),
         UniqueConstraint("company_id", "sales_order_id", "line_no"),
         CheckConstraint(
             "quantity>0 AND reserved_qty BETWEEN 0 AND quantity AND line_no>0", name="quantity"
@@ -274,3 +285,40 @@ class CreditEvent(Record, Base):
     currency_code: Mapped[str] = mapped_column(String(3), server_default="CNY")
     reason: Mapped[str] = mapped_column(String(500))
     evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class Reservation(Record, Base):
+    __tablename__ = "stock_reservation"
+    __table_args__ = (
+        reference("warehouse_id", "warehouse"),
+        reference("sku_id", "product_sku"),
+        ForeignKeyConstraint(
+            ["company_id", "sales_order_line_id", "sku_id"],
+            ["sales_order_line.company_id", "sales_order_line.id", "sales_order_line.sku_id"],
+            ondelete="RESTRICT",
+            name="fk_reservation_order_line",
+        ),
+        UniqueConstraint("company_id", "id"),
+        reference("parent_id", "stock_reservation"),
+        CheckConstraint("quantity>0 AND (serial_id IS NULL OR quantity=1)", name="positive"),
+        CheckConstraint(
+            "status IN ('active','released','consumed') AND NOT is_deleted", name="status"
+        ),
+        Index(
+            "uq_reservation_serial",
+            "company_id",
+            "serial_id",
+            unique=True,
+            postgresql_where=text("status='active' AND serial_id IS NOT NULL"),
+        ),
+        Index("ix_reservation_balance", "company_id", "warehouse_id", "sku_id", "status"),
+    )
+    sales_order_line_id: Mapped[UUID] = mapped_column(index=True)
+    warehouse_id: Mapped[UUID]
+    sku_id: Mapped[UUID]
+    serial_id: Mapped[UUID | None]
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)
+    status: Mapped[str] = mapped_column(String(20), server_default="active")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    parent_id: Mapped[UUID | None]
+    source_id: Mapped[UUID]

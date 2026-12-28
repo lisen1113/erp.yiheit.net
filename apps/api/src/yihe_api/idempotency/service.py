@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 
 from yihe_api.audit.service import Actor, Category, audit_change, current_trace
-from yihe_api.errors import ERRORS, ApiError, ErrorCode, error_response
+from yihe_api.errors import ERRORS, ApiError, ErrorCode, FieldError, error_response
 from yihe_api.idempotency.fingerprint import fingerprint, normalize_key
 from yihe_api.idempotency.models import IdempotencyRecord
 
@@ -101,6 +101,7 @@ class Success:
 
 class FinalFailure(Exception):
     related_request_id: UUID | None = None
+    fields: list[FieldError] | None = None
 
     def __init__(self, code: ErrorCode) -> None:
         if ERRORS[code][0] not in {400, 409, 422}:
@@ -286,14 +287,14 @@ def execute(
         row.version_no += 1
     event("created")
 
-    def fail_final(code: ErrorCode) -> JSONResponse:
-        response = error_response(code)
+    def fail_final(code: ErrorCode, fields: list[FieldError] | None = None) -> JSONResponse:
+        response = error_response(code, fields=fields)
         row.status = Status.FAILED_FINAL
         row.error_code = code.value
         row.response_status = response.status_code
         row.completed_at = datetime.now(UTC)
         row.version_no += 1
-        if not operation.audit_replays:
+        if fields or not operation.audit_replays:
             row.response_body = json.loads(bytes(response.body))
         event("failed")
         return response
@@ -314,7 +315,7 @@ def execute(
                 sqlalchemy_event.remove(db, "before_commit", reject_handler_commit)
     except FinalFailure as exc:
         exc.audit_rejection(db, request, actor)
-        response = fail_final(exc.code)
+        response = fail_final(exc.code, exc.fields)
         if exc.related_request_id:
             row.response_headers = {"X-Approval-Request-Id": str(exc.related_request_id)}
             response.headers.update(row.response_headers)

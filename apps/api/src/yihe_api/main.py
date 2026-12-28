@@ -28,6 +28,7 @@ from yihe_api.quotations.conversion import router as conversion_router
 from yihe_api.quotations.credit import router as credit_router
 from yihe_api.quotations.lifecycle import router as lifecycle_router
 from yihe_api.quotations.margin import router as margin_router
+from yihe_api.quotations.reservation import router as reservation_router
 from yihe_api.quotations.router import router as quotation_router
 from yihe_api.rbac.organization import router as organization_router
 from yihe_api.rbac.router import router as rbac_router
@@ -87,6 +88,7 @@ app.include_router(products_router, prefix="/api/v1")
 app.include_router(organization_router, prefix="/api/v1")
 app.include_router(conversion_router, prefix="/api/v1")
 app.include_router(credit_router, prefix="/api/v1")
+app.include_router(reservation_router, prefix="/api/v1")
 app.include_router(lifecycle_router, prefix="/api/v1")
 app.include_router(margin_router, prefix="/api/v1")
 app.include_router(quotation_router, prefix="/api/v1")

@@ -667,3 +667,275 @@ def test_concurrent_customer_credit(draft, monkeypatch):
     res = send(i)
     assert res.status_code == 200, res.text
     assert [x["kind"] for x in log()] == ["hold", "decision", "request"]
+
+
+@pytest.fixture
+def stock_tables():
+    with session_factory().begin() as db:
+        db.execute(
+            text("""CREATE TABLE t036_balance (
+            company uuid, warehouse uuid, sku uuid, capacity numeric(18,4), held numeric(18,4),
+            ver integer, PRIMARY KEY(company,warehouse,sku), CHECK(held BETWEEN 0 AND capacity))""")
+        )
+        db.execute(
+            text("""CREATE TABLE t036_serial (
+            company uuid, warehouse uuid, sku uuid, id uuid PRIMARY KEY, status text)""")
+        )
+    yield
+    with session_factory().begin() as db:
+        db.execute(text("DROP TABLE t036_balance,t036_serial"))
+
+
+@pytest.mark.parametrize("mode", ["quantity", "serial"])
+def test_reservation_race(draft, monkeypatch, stock_tables, mode):
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+    from threading import Barrier
+
+    from yihe_api.errors import ApiError
+    from yihe_api.quotations import credit, lifecycle
+    from yihe_api.quotations import reservation as rs
+    from yihe_api.warehouses.models import Warehouse
+    from yihe_api.warehouses.service import assert_warehouse_can_disable
+
+    client, maker, other, user, reviewer, first, lines = build_converted(draft, monkeypatch, True)
+    sku = lines[0].sku_id
+    company = user.company_id
+    wid, sn = uuid4(), uuid4()
+    orders = [(first, lines)]
+    for _ in range(9):
+        pair = build_converted(draft, monkeypatch, True, (reviewer, other))
+        orders.append((pair[5], pair[6]))
+    paths = ["/api/v1/sales-orders/" + x[0] for x in orders]
+    workers = []
+    with session_factory().begin() as db:
+        set_limit(db, draft[3]["customer_id"], "5000")
+        db.get_one(ProductSKU, sku).tracking_mode = mode
+        db.add(
+            Warehouse(
+                id=wid,
+                company_id=company,
+                warehouse_no="TEST",
+                name="Test",
+                created_by=user.id,
+                updated_by=user.id,
+            )
+        )
+        for person in (db.get_one(User, user.id), db.get_one(User, reviewer.id)):
+            for code in "view submit approve".split():
+                grant(db, person, "sales_order." + code, "company")
+        for _ in range(10):
+            person, _, who = create_user(db, company, verified=True)
+            for code in (
+                "customer.view",
+                "sales_order.view",
+                "sales_order.reserve",
+                "sales_order.release",
+            ):
+                grant(db, person, code, "company")
+            workers.append(who)
+        params = dict(c=company, w=wid, s=sku, i=sn)
+        db.execute(text("INSERT INTO t036_balance VALUES(:c,:w,:s,1,0,1)"), params)
+        db.execute(text("INSERT INTO t036_serial VALUES(:c,:w,:s,:i,'available')"), params)
+    monkeypatch.setattr(credit, "locked_ledger", _ledger)
+
+    def facts(db, o, action):
+        return lifecycle.Facts(
+            o.company_id,
+            o.customer_id,
+            o.id,
+            o.version_no,
+            o.amount_incl_tax,
+            o.payment_term_days,
+            uuid4(),
+            datetime.now(UTC),
+            {g: "passed" for g in lifecycle.GATES.get(action, ())},
+            delivered={k: Decimal(0) for k in rs.order_lines(db, o)},
+        )
+
+    monkeypatch.setattr(lifecycle, "locked_facts", facts)
+    monkeypatch.setattr(rs, "locked_facts", facts)
+    for path in paths:
+        for who, act, v in [(maker, "submit", 1), (other, "approve", 2)]:
+            res = write(client, who, "POST", path + "/" + act, dict(reason="test", version_no=v))
+            assert res.status_code == 200, res.text
+
+    def stock(db, c, w, s, serials):
+        p = dict(c=c, w=w, s=s)
+        cap, held, ver = db.execute(
+            text("""SELECT capacity,held,ver FROM t036_balance
+            WHERE company=:c AND warehouse=:w AND sku=:s FOR UPDATE"""),
+            p,
+        ).one()
+        states = {
+            k: (w, s, state)
+            for k, state in db.execute(
+                text("""SELECT id,status FROM t036_serial
+          WHERE company=:c AND warehouse=:w AND sku=:s ORDER BY id FOR UPDATE"""),
+                p,
+            )
+            if k in serials
+        }
+        now = datetime.now(UTC)
+        return rs.Stock(
+            c, w, s, ver, uuid4(), now, now + timedelta(minutes=1), cap, Decimal(0), held, states
+        )
+
+    def adjust(db, f, delta, serials):
+        p = dict(c=f.company, w=f.warehouse, s=f.sku, v=f.version, d=delta)
+        if not db.scalar(
+            text("""UPDATE t036_balance SET held=held+:d,ver=ver+1
+           WHERE company=:c AND warehouse=:w AND sku=:s AND ver=:v
+           AND held+:d BETWEEN 0 AND capacity RETURNING ver"""),
+            p,
+        ):
+            return False
+        for serial in serials:
+            status = "reserved" if delta > 0 else "available"
+            if not db.scalar(
+                text("""UPDATE t036_serial SET status=:status WHERE id=:i AND
+              status<>:status RETURNING id"""),
+                dict(i=serial, status=status),
+            ):
+                return False
+        return True
+
+    versions = [3] * 10
+
+    def body(i):
+        item = dict(line_id=str(orders[i][1][0].id), warehouse_id=str(wid), quantity="1")
+        if mode == "serial":
+            item["serial_id"] = str(sn)
+        return dict(version_no=versions[i], reason="test", items=[item])
+
+    def send(i, key):
+        return write(client, workers[i], "POST", paths[i] + "/reserve", body(i), key)
+
+    def view(i):
+        return client.get(paths[i] + "/reservations", headers=workers[i]).json()
+
+    assert write(client, maker, "POST", paths[0] + "/reserve", body(0)).status_code == 403
+    assert send(0, str(uuid4())).status_code == 409
+    monkeypatch.setattr(rs, "locked_stock", stock)
+    monkeypatch.setattr(rs, "adjust", adjust)
+    multi = body(0)
+    multi["items"].append(dict(multi["items"][0], line_id=str(lines[1].id)))
+    key = str(uuid4())
+    for _ in range(2):
+        conflict = write(client, workers[0], "POST", paths[0] + "/reserve", multi, key)
+        assert conflict.status_code == 409
+        assert [x["field"] for x in conflict.json()["field_errors"]] == ["lines.1", "lines.2"]
+
+    assert not view(0)["active"]
+    for count in (2, 10):
+        barrier = Barrier(count)
+        keys = [str(uuid4()) for _ in range(count)]
+
+        def run(i, keys=keys, barrier=barrier):
+            barrier.wait(timeout=20)
+            return send(i, keys[i])
+
+        with ThreadPoolExecutor(count) as pool:
+            results = list(pool.map(run, range(count)))
+        codes = [x.status_code for x in results]
+        assert sorted(codes) == [200] + [409] * (count - 1), [x.text for x in results]
+        i = codes.index(200)
+        assert send(i, keys[i]).headers["Idempotency-Replayed"] == "true"
+        versions[i] += 1
+        current = view(i)
+        assert len(current["active"]) == 1
+        assert current["lines"][0]["reserved"] == "1.0000"
+        assert client.get(paths[i], headers=maker).json()["status"] == "executing"
+        with session_factory().begin() as db:
+            assert db.scalar(text("SELECT held FROM t036_balance")) == 1
+            with pytest.raises(ApiError):
+                assert_warehouse_can_disable(db, company, wid)
+
+        def free(q, i=i):
+            entry = view(i)["active"][0]
+            data = dict(
+                reason="test", version_no=versions[i], reservation_id=entry["id"], quantity=q
+            )
+            key = str(uuid4())
+            for _ in range(2):
+                res = write(client, workers[i], "POST", paths[i] + "/release", data, key)
+                assert res.status_code == 200, res.text
+            versions[i] += 1
+
+        if mode == "quantity":
+            free("0.4")
+            assert view(i)["active"][0]["quantity"] == "0.6000"
+            free("0.6")
+        else:
+            free("1")
+        assert not view(i)["active"]
+        assert client.get(paths[i], headers=maker).json()["status"] == "executing"
+        with session_factory().begin() as db:
+            assert db.scalar(text("SELECT held FROM t036_balance")) == 0
+            assert db.scalar(text("SELECT status FROM t036_serial")) == "available"
+
+    # Opposite item order on two warehouses, with a failure on the final balance.
+    if mode == "quantity":
+        wid2 = uuid4()
+        with session_factory().begin() as db:
+            db.add(
+                Warehouse(
+                    id=wid2,
+                    company_id=company,
+                    warehouse_no="TEST2",
+                    name="Second",
+                    created_by=user.id,
+                    updated_by=user.id,
+                )
+            )
+            db.execute(
+                text("INSERT INTO t036_balance VALUES(:c,:w,:s,1,0,1)"),
+                dict(c=company, w=wid2, s=sku),
+            )
+
+        def both(j):
+            b = body(j)
+            b["items"].append(
+                dict(b["items"][0], line_id=str(orders[j][1][1].id), warehouse_id=str(wid2))
+            )
+            if j:
+                b["items"].reverse()
+            return write(client, workers[j], "POST", paths[j] + "/reserve", b)
+
+        def fail_last(db, f, delta, serials):
+            return f.warehouse != max(wid, wid2) and adjust(db, f, delta, serials)
+
+        monkeypatch.setattr(rs, "adjust", fail_last)
+        assert both(0).status_code == 409
+        with session_factory().begin() as db:
+            assert db.scalar(text("SELECT sum(held) FROM t036_balance")) == 0
+        assert not view(0)["active"]
+        monkeypatch.setattr(rs, "adjust", adjust)
+        with ThreadPoolExecutor(2) as pool:
+            result = list(pool.map(both, [0, 1]))
+        assert sorted(x.status_code for x in result) == [200, 409]
+        winner = next(j for j, x in enumerate(result) if x.status_code == 200)
+        assert view(winner)["logistics"] == "已锁定"
+    else:
+        winner = 0
+        assert send(winner, str(uuid4())).status_code == 200
+    # Only the reservation terminal transition is simulated. No shipment is posted.
+    entry = view(winner)["active"][0]
+    rid = UUID(entry["id"])
+    start = Barrier(2)
+
+    def terminal(consumed):
+        start.wait(timeout=20)
+        with session_factory().begin() as db:
+            row = db.get_one(rs.R, rid, with_for_update=True)
+            try:
+                rs.finish(row, user.id, datetime.now(UTC), consumed)
+            except rs.FinalFailure:
+                return False
+            db.flush()
+            return True
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(terminal, [False, True])) == [False, True]
+    with pytest.raises(IntegrityError), session_factory().begin() as db:
+        db.execute(text("UPDATE stock_reservation SET status='active' WHERE id=:id"), dict(id=rid))
