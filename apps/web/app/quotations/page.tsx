@@ -210,7 +210,7 @@ type OrderState = {
   dimensions:Record<string,string>;source:string|null;observed_at:string|null;
   history:{version_no:number;previous:string;current:string;at:string;actor:string;action:string}[]
 }
-const labels: Record<string,string> = {
+const labels: Record<string,string> = { reserve:"锁库",release:"释放",
   draft:"草稿",pending_approval:"待审核",approved:"已审核",executing:"执行中",partial:"部分完成",
   completed:"已完成",closed:"已关闭",void:"作废",submit:"提交",withdraw:"撤回",approve:"审核",
   reject:"驳回",sync:"核验履约",close:"关闭",unapprove:"反审核",logistics:"物流",receivable:"应收",
@@ -250,6 +250,7 @@ function OrderPanel({id,headers,run,busy}:MarginProps & {id:string}){
  <Alert type="info" message="审核须重新核验信控。履约和关闭须有对应凭据，待核验时相关操作将被阻止。"/>
  {actions[state.status]&&<Space wrap><Input maxLength={500} placeholder="操作原因（必填）" value={reason} onChange={e=>setReason(e.target.value)}/>
  {actions[state.status].map(a=><Button key={a} danger={["void","unapprove","close"].includes(a)} disabled={busy||!reason.trim()} onClick={()=>apply(a)}>{show(a)}</Button>)}</Space>}
+ <ReservationPanel path={path} key={"lock"+state.version_no} reload={load} headers={headers} busy={busy} run={run}/>
  <CreditReview key={state.version_no} path={path} version={state.version_no} run={run} busy={busy} headers={headers}/>
  <Table rowKey="version_no" size="small" dataSource={state.history} columns={[
  {title:"版本",dataIndex:"version_no"},{title:"操作",dataIndex:"action",render:show},
@@ -296,5 +297,58 @@ function CreditReview({path,version,busy,headers,run}:MarginProps & {path:string
  {title:"版本",dataIndex:"version_no"},{title:"事项",render:(_,x)=>x.kind==="decision"?(x.approved?"批准":"驳回"):({request:"申请",hold:"占用",release:"释放"})[x.kind]},
  {title:"预计占用",dataIndex:"total"},{title:"超限",dataIndex:"excess"},{title:"原因",dataIndex:"reason"},
  {title:"操作人",dataIndex:"actor"},{title:"时间",dataIndex:"at"},{title:"有效至",dataIndex:"until"}]}/>}
+ </Card>
+}
+
+type LockItem={line_id:string;warehouse_id:string;quantity:string;serial_id?:string}
+type Locks={version_no:number;logistics:string;lines:{line_id:string;line_no:number;sku_id:string;quantity:string;reserved:string}[];active:(LockItem&{id:string;expired:boolean;expires_at?:string})[]}
+function ReservationPanel({path,headers,busy,run,reload}:MarginProps & {path:string;reload:()=>Promise<void>}){
+ const [info,setInfo]=useState<Locks>();
+ const [batch,setBatch]=useState<LockItem[]>([]);
+ const [item,setItem]=useState<LockItem>({line_id:"",warehouse_id:"",quantity:"1"});
+ const [expires,setExpires]=useState("");
+ const [note,setNote]=useState("");
+ const [amounts,setAmounts]=useState<Record<string,string>>({});
+ const retry=useRef<{signature:string;send:()=>Promise<unknown>}|null>(null);
+ function submit(row?:Locks["active"][number]){
+  if(!info)return;
+  const url=`${path}/${row?"release":"reserve"}` as `/api/${string}`;
+  const value=row?{reservation_id:row.id,quantity:amounts[row.id]??row.quantity}:
+    {items:batch,expires_at:expires?new Date(expires+":00+08:00").toISOString():null};
+  const body=JSON.stringify({...value,version_no:info.version_no,reason:note.trim()});
+  const signature=url+body;
+  void run(async()=>{
+    if(retry.current?.signature!==signature)
+      retry.current={signature,...createIdempotentOperation(url,{method:"POST",headers:headers(),body})};
+    await retry.current.send();
+    setInfo(undefined);setBatch([]);setNote("");await reload()
+  })
+ }
+ return <Card title="库存锁定" size="small" extra={<Button disabled={busy} onClick={()=>void run(async()=>{
+   setInfo(undefined);setBatch([]);setInfo((await apiRequest<Locks>(`${path}/reservations` as `/api/${string}`,{headers:headers()})).data)
+ })}>读取订单预留</Button>}>
+ <p>订单预留不代表实际库存。库存或履约数据待核验时不能锁库。每台序列号商品单独添加一行。</p>
+ {info&&<Space direction="vertical" style={{width:"100%"}}>
+ <strong>预留进度 · {info.logistics} · v{info.version_no}</strong>
+ <Input placeholder="锁定或释放原因（必填）" maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/>
+ <Space wrap>
+ <Select style={{width:330}} placeholder="选择订单行" value={item.line_id||undefined} onChange={v=>setItem({...item,line_id:v})}
+ options={info.lines.map(l=>({value:l.line_id,label:`行 ${l.line_no} · 已锁 ${l.reserved} / ${l.quantity} · ${l.sku_id}`}))}/>
+ <Input placeholder="仓库 ID" value={item.warehouse_id} onChange={e=>setItem({...item,warehouse_id:e.target.value.trim()})}/>
+ <Input placeholder="SN 实例 ID（逐台）" value={item.serial_id??""} onChange={e=>setItem({...item,serial_id:e.target.value.trim()||undefined})}/>
+ <Input placeholder="数量" value={item.quantity} onChange={e=>setItem({...item,quantity:e.target.value})}/>
+ <Button disabled={busy||!item.line_id||!item.warehouse_id||!item.quantity} onClick={()=>{setBatch([...batch,item]);setItem({...item,serial_id:undefined})}}>加入本批</Button>
+ </Space>
+ {batch.map((x,i)=><div key={i}>行 {info.lines.find(l=>l.line_id===x.line_id)?.line_no} · {x.warehouse_id} · {x.serial_id??"数量"} × {x.quantity}
+ <Button size="small" onClick={()=>setBatch(batch.filter((_,j)=>j!==i))}>移除</Button></div>)}
+ <Space wrap><label>到期时间（北京时间，可空）<input type="datetime-local" value={expires} onChange={e=>setExpires(e.target.value)}/></label>
+ <Button type="primary" disabled={busy||!batch.length||!note.trim()} onClick={()=>submit()}>整批锁定</Button></Space>
+ <Table size="small" rowKey="id" dataSource={info.active} columns={[
+ {title:"行",render:(_,x)=>info.lines.find(l=>l.line_id===x.line_id)?.line_no},
+ {title:"仓库",dataIndex:"warehouse_id"},{title:"SN",dataIndex:"serial_id"},{title:"锁定量",dataIndex:"quantity"},
+ {title:"有效期",render:(_,x)=>x.expired?"到期待释放":x.expires_at??"长期"},
+ {title:"释放量",render:(_,x)=><Input style={{width:100}} value={amounts[x.id]??x.quantity} onChange={e=>setAmounts({...amounts,[x.id]:e.target.value})}/>},
+ {title:"操作",render:(_,x)=><Button disabled={busy||!note.trim()} onClick={()=>submit(x)}>释放</Button>}]}/>
+ </Space>}
  </Card>
 }

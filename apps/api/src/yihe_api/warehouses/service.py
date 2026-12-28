@@ -80,6 +80,18 @@ def assert_warehouse_available_for_adjustment(db: Session, company_id: UUID, id:
 
 def assert_warehouse_can_disable(db: Session, company_id: UUID, id: UUID) -> Warehouse:
     warehouse = lock_warehouse(db, company_id, id)
+    from yihe_api.quotations.models import Reservation
+
+    if db.scalar(
+        select(Reservation.id)
+        .where(
+            Reservation.company_id == company_id,
+            Reservation.warehouse_id == id,
+            Reservation.status == "active",
+        )
+        .limit(1)
+    ):
+        raise ApiError(ErrorCode.WAREHOUSE_DISABLE_BLOCKED)
     if any(tuple(provider(db, company_id, id)) for provider in DISABLE_PROVIDERS):
         raise ApiError(ErrorCode.WAREHOUSE_DISABLE_BLOCKED)
     return warehouse

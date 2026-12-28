@@ -466,7 +466,17 @@ def request_tracking(
         row = lock_product_sku(tx, actor.company_id, id)
         require_unmerged(row)
         check_version(row, payload)
-        if has_persisted_product_transactions(tx, row):
+        from yihe_api.quotations.models import Reservation
+
+        if has_persisted_product_transactions(tx, row) or tx.scalar(
+            select(Reservation.id)
+            .where(
+                Reservation.company_id == row.company_id,
+                Reservation.sku_id == row.id,
+                Reservation.status == "active",
+            )
+            .limit(1)
+        ):
             raise FinalFailure(ErrorCode.PRODUCT_TRACKING_MODE_LOCKED)
         if row.tracking_mode == payload.tracking_mode:
             raise FinalFailure(ErrorCode.CONFLICT)
@@ -533,7 +543,17 @@ def approve_tracking(
         assert_separation_of_duties(
             change.created_by, actor.user_id, "product.tracking_mode.approve"
         )
-        if has_persisted_product_transactions(tx, row):
+        from yihe_api.quotations.models import Reservation
+
+        if has_persisted_product_transactions(tx, row) or tx.scalar(
+            select(Reservation.id)
+            .where(
+                Reservation.company_id == row.company_id,
+                Reservation.sku_id == row.id,
+                Reservation.status == "active",
+            )
+            .limit(1)
+        ):
             raise FinalFailure(ErrorCode.PRODUCT_TRACKING_MODE_LOCKED)
         row.tracking_mode = change.to_mode
         change.approved_by, change.approved_at = actor.user_id, datetime.now(UTC)
