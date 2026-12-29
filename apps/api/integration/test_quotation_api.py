@@ -1197,3 +1197,84 @@ def test_joint_approval(draft, monkeypatch):
         db.execute(
             text("DELETE FROM quotation_approval_event WHERE stream_id=:rid"), {"rid": UUID(rid)}
         )
+
+
+def test_joint_pdf_conversion_boundary(draft, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from yihe_api.quotations import conversion, joint, print_api, print_data
+
+    client, maker, _, _ = draft
+    original = conversion.locked_evidence
+    path, rid, company, customer, other = build_converted(draft, monkeypatch, joint_only=True)
+    monkeypatch.setattr(conversion, "locked_evidence", original)
+    url = path + "/approval"
+    now = datetime.now(UTC)
+    facts = joint.Facts(
+        company,
+        customer,
+        UUID(rid),
+        now,
+        now + timedelta(hours=1),
+        uuid4(),
+        Decimal(0),
+        Decimal(0),
+        Decimal(0),
+        uuid4(),
+        "standard",
+        True,
+        Decimal(1),
+        Decimal(1),
+        False,
+        False,
+        False,
+    )
+    monkeypatch.setattr(joint, "locked_facts", lambda *_: facts)
+    with session_factory().begin() as db:
+        person, _, second = create_user(db, company, verified=True)
+        for code in (
+            "customer.view",
+            "quotation.create",
+            "quotation.approve",
+            "quotation.terms_business",
+        ):
+            grant(db, person, code, "company")
+
+    def send(who, n, action, gate=None):
+        return write(
+            client,
+            who,
+            "POST",
+            url,
+            dict(revision_id=rid, version_no=n, action=action, gate=gate, reason="synthetic"),
+        )
+
+    assert send(maker, 0, "submit").status_code == 200
+    pending = client.get(url + "?revision_id=" + rid, headers=maker).json()["pending"]
+    assert "terms.finance" in pending
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(
+            pool.map(lambda _: send(other, 1, "approve", "terms.finance").status_code, range(2))
+        ) == [200, 409]
+    pending.remove("terms.finance")
+    for n, g in enumerate(pending, 2):
+        assert send(second if g.endswith("business") else other, n, "approve", g).status_code == 200
+    monkeypatch.setattr(print_data, "missing", lambda *_: [])
+    monkeypatch.setattr(print_api, "missing", lambda *_: [])
+    request = write(client, maker, "POST", path + "/render", dict(revision_id=rid, version_no=1))
+    assert request.status_code == 202, request.text
+    with session_factory().begin() as db:
+        assert print_data.process(db, lambda *_: b"%PDF-1.7 synthetic\n%%EOF")
+    data = dict(version_no=1, version_id=rid)
+    target = path + "/convert-to-order"
+    assert write(client, maker, "POST", target, data).status_code == 409
+
+    def delivered(db, v, approval_id, job_id, sha):
+        assert str(v.id) == rid and str(job_id) == request.json()["resource_id"] and len(sha) == 64
+        return uuid4(), uuid4()
+
+    monkeypatch.setattr(conversion, "locked_delivery", delivered)
+    res = write(client, maker, "POST", target, data)
+    assert res.status_code == 201, res.text
+    assert write(client, maker, "POST", target, data).status_code == 409

@@ -214,17 +214,34 @@ def visible(db: Session, p: Current, id: UUID) -> Event:
 
 
 @router.get("/low-requests/{id}")
-def low_status(id: UUID, db: DB, principal: Current) -> dict[str, Any]:
+def low_status(id: UUID, db: DB, principal: Current, response: Response) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
     e = visible(db, principal, id)
     s = e.snapshot
+
+    def line(i: str) -> dict[str, Any]:
+        row = s["basis"]["lines"][i]
+        item = dict(
+            line_no=int(i),
+            sku=row["sku"],
+            net=row["net"],
+            quantity=row["quantity"],
+            signed=i in s["signatures"],
+        )
+        if s.get("owner") and "quotation.low_price" in principal.grants:
+            try:
+                validate(db, e.company_id, s, i, principal.user.id, "read")
+            except (ApiError, FinalFailure):
+                pass
+            else:
+                item["floor"] = row["floor"]
+        return item
+
     return dict(
         version_no=e.version_no,
         action=e.action,
         owner=s.get("owner"),
-        lines=[
-            dict(line_no=int(i), sku=s["basis"]["lines"][i]["sku"], signed=i in s["signatures"])
-            for i in s["ids"]
-        ],
+        lines=[line(i) for i in s["ids"]],
     )
 
 
@@ -251,6 +268,8 @@ def sign(
         ):
             raise FinalFailure(ErrorCode.VERSION_CONFLICT)
         if data.action == "assign":
+            if data.line_no is not None:
+                raise FinalFailure(ErrorCode.VALIDATION_ERROR)
             if (
                 not data.owner_id
                 or str(a.user_id) == s["applicant"]
@@ -265,6 +284,7 @@ def sign(
             if i not in s["ids"] or i in s["signatures"] or data.owner_id:
                 raise FinalFailure(ErrorCode.CONFLICT)
             validate(tx, a.company_id, s, i, a.user_id, data.reason)
+            s["decision_line"] = int(i)
             action = "low_rejected" if data.action == "reject" else "low_approved"
             if action == "low_approved":
                 s["signatures"] = {

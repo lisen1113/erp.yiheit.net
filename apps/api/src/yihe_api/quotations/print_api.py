@@ -178,6 +178,8 @@ def render(
             ):
                 raise FinalFailure(ErrorCode.CONFLICT)
         if kind == "original":
+            if missing(v) or approval(tx, v) is not True:
+                raise FinalFailure(ErrorCode.CONFLICT)
             old = tx.scalar(
                 select(PrintJob).where(PrintJob.revision_id == v.id, PrintJob.kind == "original")
             )
@@ -185,8 +187,6 @@ def render(
                 if old.invalid_reason or old.status == "failed":
                     raise FinalFailure(ErrorCode.CONFLICT)
                 return Success("print_job", old.id)
-            if missing(v) or approval(tx, v) is not True:
-                raise FinalFailure(ErrorCode.CONFLICT)
         job = PrintJob(
             company_id=v.company_id,
             revision_id=v.id,

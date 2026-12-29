@@ -156,8 +156,10 @@ def assess(db: Session, q: Quotation, v: Revision) -> dict[str, Any]:
     partner = pair[1]
     f = locked_facts(db, q, v)
     now = datetime.now(UTC)
-    if f and (
-        (f.company, f.customer, f.revision) != (c, q.customer_id, v.id)
+    if f is not None and (
+        not isinstance(f, Facts)
+        or not f.evidence
+        or (f.company, f.customer, f.revision) != (c, q.customer_id, v.id)
         or not f.observed <= now < f.expires
     ):
         f = None
@@ -165,7 +167,11 @@ def assess(db: Session, q: Quotation, v: Revision) -> dict[str, Any]:
     evt = db.scalar(margin.history(c, v.id).limit(1))
     rule = margin.active(db, c)
     rows = list(
-        db.scalars(select(Line).where(Line.company_id == c, Line.quotation_version_id == v.id))
+        db.scalars(
+            select(Line)
+            .where(Line.company_id == c, Line.quotation_version_id == v.id)
+            .order_by(Line.line_no)
+        )
     )
     needs["floor"] = [] if rows and all(floor_valid(db, v, x) for x in rows) else None
     needs["margin"] = (
@@ -296,7 +302,18 @@ def view(
         or bool(e and e.snapshot["basis"] != b)
     )
     votes = e.snapshot["votes"] if e and not stale else {}
+
+    def permitted(code: str) -> bool:
+        try:
+            margin.check(db, principal, id, code)
+        except ApiError:
+            return False
+        return True
+
     return dict(
+        special=b["special_basis"]
+        if permitted("quotation.terms_finance") or permitted("quotation.terms_business")
+        else None,
         version_no=e.version_no if e else 0,
         status="stale" if stale else e.snapshot["status"] if e else "draft",
         gates=states(b, votes),
@@ -308,7 +325,7 @@ def view(
         ],
         days=b["days"],
         baseline=b["baseline"],
-        credit=b["credit"] if "quotation.credit_review" in principal.grants else None,
+        credit=b["credit"] if permitted("quotation.credit_review") else None,
     )
 
 
@@ -393,7 +410,8 @@ def decide(
                     )
                 ):
                     raise ApiError(ErrorCode.FORBIDDEN)
-                votes[data.gate] = uid
+                if data.action == "approve":
+                    votes[data.gate] = uid
                 snap = dict(old, votes=votes, gate=data.gate)
             snap["status"] = (
                 "rejected"
