@@ -47,6 +47,8 @@ def missing(v: Revision) -> list[str]:
         "company_name",
         "company_name_en",
         "address",
+        "tax_no",
+        "telephone",
         "sales",
         "customer_name",
         "payment_terms",
@@ -63,6 +65,7 @@ def projection(db: Session, j: PrintJob, v: Revision) -> dict[str, Any]:
             "company_name",
             "company_name_en",
             "language",
+            "tax_no",
             "telephone",
             "website",
             "address",
@@ -126,7 +129,7 @@ def process(db: Session, renderer: Any) -> bool:
     try:
         with db.begin_nested():
             v = db.get_one(Revision, j.revision_id)
-            if j.kind == "original" and (missing(v) or not approval(db, v)):
+            if j.kind == "original" and (missing(v) or approval(db, v) is not True):
                 raise ValueError("approval unavailable")
             d = projection(db, j, v)
             status = {"original": "ORIGINAL", "preview": "DRAFT / 草稿", "copy": "COPY / 副本"}[

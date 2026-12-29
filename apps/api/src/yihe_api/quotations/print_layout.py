@@ -117,7 +117,8 @@ height:70px;
 border-top:1px solid #888}}
     </style>{mark}<header>
 <div>{image}{e(d["company_name"])}
-<br>{e(d["company_name_en"])}</div>
+<br>{e(d["company_name_en"])}
+<br>{t("税号", "Tax ID")} {e(d.get("tax_no"))}</div>
 
 <div>
 <strong>{title}</strong>

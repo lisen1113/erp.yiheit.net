@@ -14,6 +14,7 @@ for lang in ("zh", "en"):
         company_name_en="Synthetic",
         language=lang,
         address="Shanghai",
+        tax_no="TEST037",
         telephone="TEST",
         website="example.invalid",
         project="TEST",
@@ -68,5 +69,7 @@ for lang in ("zh", "en"):
         if "PN" in compact:
             assert ("产品" if zh else "Product") in compact
         assert ("10,650.00" in compact) == (i == len(pages))
+    assert "TEST037" in body and ("税号" if zh else "TaxID") in body
+    assert "10,000.00" in body and "650.00" in body.replace("10,650.00", "")
     assert "壹万零陆佰伍拾元整" in body
     print(lang, len(pages), hashlib.sha256(pdf).hexdigest())

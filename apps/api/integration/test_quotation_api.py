@@ -982,9 +982,17 @@ def test_quotation_print(draft, monkeypatch):
 
     monkeypatch.setattr(print_api, "approval", print_data.approval)
     monkeypatch.setattr(print_api, "missing", print_data.missing)
+    monkeypatch.setattr(print_api, "approval", lambda *_: "UNKNOWN")
+    assert post(path + "/render", data).status_code == 409
+    monkeypatch.setattr(print_api, "approval", print_data.approval)
     original = post(path + "/render", data).json()["resource_id"]
     assert post(path + "/render", data).json()["resource_id"] == original
     with session_factory().begin() as db:
+        with monkeypatch.context() as ctx:
+            ctx.setattr(print_data, "approval", lambda *_: "UNKNOWN")
+            assert print_data.process(db, lambda *_: pytest.fail("unexpected rendering"))
+    with session_factory().begin() as db:
+        assert db.get_one(PrintJob, UUID(original)).status == "queued"
         assert print_data.process(db, lambda *_: pdf)
 
     from sqlalchemy.exc import DBAPIError
