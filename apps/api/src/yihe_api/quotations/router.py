@@ -31,6 +31,7 @@ from yihe_api.rbac.router import Current
 
 from .amounts import calculate
 from .models import Line, Quotation, Revision, SalesOrder
+from .print_data import freeze
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 PATH = "/api/v1/quotations"
@@ -59,6 +60,7 @@ class QuoteInput(BaseModel):
     currency_code: Literal["CNY"] = "CNY"
     tax_inclusive: bool = True
     language: Literal["zh", "en"] = "zh"
+    project: str = Field(default="", max_length=150)
     payment_terms: str = Field(default="", max_length=500)
     delivery_terms: str = Field(default="", max_length=500)
     lines: list[QuoteItem] = Field(min_length=1)
@@ -125,7 +127,12 @@ def save(
             "company_name": org.legal_name_cn or org.name,
             "company_name_en": org.legal_name_en,
             "tax_no": org.tax_no,
-            "address": org.registered_address_cn,
+            "address": org.registered_address_cn
+            if data.language == "zh"
+            else org.registered_address_en,
+            "website": org.website,
+            "project": data.project,
+            "print_missing": [],
             "telephone": org.telephone,
             "language": data.language,
             "payment_terms": data.payment_terms,
@@ -262,6 +269,11 @@ def save(
                 sku.version_no,
                 request=request,
             )
+            if data.language == "en":
+                if not sku.approved_name_en:
+                    header["print_missing"].append(f"line.{index}.name_en")
+                if not unit.name.isascii():
+                    header["print_missing"].append(f"line.{index}.unit_en")
             frozen.append(
                 Line(
                     **common,
@@ -277,6 +289,9 @@ def save(
                     description_snapshot_id=desc.id,
                     price_snapshot_id=decision.id,
                     facts={
+                        "name": sku.approved_name_cn
+                        if data.language == "zh"
+                        else sku.approved_name_en,
                         "sku_no": sku.sku_no,
                         "mpn": sku.manufacturer_part_no,
                         "unit": unit.name,
@@ -300,6 +315,7 @@ def save(
                 value.gross,
                 value.adjustment,
             )
+        header.update(freeze(tx, company, quote.salesperson_id, data.language))
         rev = Revision(
             **common,
             id=revision_id,
@@ -396,7 +412,7 @@ def read_quote(
         tax_inclusive=rev.tax_inclusive,
         contact_id=rev.contact_id,
         bank_snapshot_id=rev.bank_snapshot_id,
-        header=rev.header,
+        header={k: v for k, v in rev.header.items() if k != "logo"},
         **amounts_dict(rev),
         lines=[
             dict(

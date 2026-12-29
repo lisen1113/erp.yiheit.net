@@ -1,0 +1,192 @@
+import base64
+import hashlib
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from yihe_api.audit.service import Category, Source, audit_change
+from yihe_api.auth.models import Employee
+from yihe_api.bank_accounts.snapshots import render_bank_account_snapshot
+from yihe_api.files.models import FileAsset
+
+from .models import DocumentRender, Line, PrintJob, PrintTemplate, Quotation, Revision
+from .print_layout import layout
+
+
+def approval(db: Session, v: Revision) -> bool:
+    """No joint approval provider. Never accept a request assertion."""
+    return False
+
+
+def freeze(db: Session, company: UUID, employee: UUID, language: str) -> dict[str, Any]:
+    tpl = db.scalar(
+        select(PrintTemplate)
+        .where(
+            PrintTemplate.company_id == company,
+            PrintTemplate.language == language,
+            PrintTemplate.published,
+        )
+        .order_by(PrintTemplate.edition.desc())
+        .limit(1)
+    )
+    return {
+        "sales": db.get_one(Employee, employee).name,
+        "edition": tpl.edition if tpl else 0,
+        "template_id": str(tpl.id) if tpl else None,
+        "show_sku": bool(tpl and tpl.show_sku),
+        "logo": tpl.logo if tpl else {},
+    }
+
+
+def missing(v: Revision) -> list[str]:
+    fields = [
+        "template_id",
+        "logo",
+        "company_name",
+        "company_name_en",
+        "address",
+        "tax_no",
+        "telephone",
+        "sales",
+        "customer_name",
+        "payment_terms",
+        "delivery_terms",
+    ]
+    return [k for k in fields if not v.header.get(k)] + list(v.header.get("print_missing", []))
+
+
+def projection(db: Session, j: PrintJob, v: Revision) -> dict[str, Any]:
+    h = v.header
+    d = {
+        k: h.get(k)
+        for k in (
+            "company_name",
+            "company_name_en",
+            "language",
+            "tax_no",
+            "telephone",
+            "website",
+            "address",
+            "project",
+            "customer_name",
+            "payment_terms",
+            "delivery_terms",
+            "sales",
+            "show_sku",
+            "template_id",
+            "edition",
+            "logo",
+        )
+    }
+    d.update(
+        contact=h.get("contact", {}).get("name"),
+        code=j.code,
+        time=j.created_at.isoformat(timespec="seconds"),
+        version=v.version_no,
+        no=db.get_one(Quotation, v.quotation_id).quote_no,
+        date=str(v.quote_date),
+        until=str(v.valid_until or ""),
+        inclusive=v.tax_inclusive,
+        totals=[str(v.amount_excl_tax), str(v.tax_amount), str(v.amount_incl_tax)],
+    )
+    lines = []
+    for x in db.scalars(
+        select(Line).where(Line.quotation_version_id == v.id).order_by(Line.line_no)
+    ):
+        cells: dict[str, Any] = {
+            k: str(getattr(x, k))
+            for k in (
+                "line_no",
+                "quantity",
+                "unit_price",
+                "tax_rate",
+                "amount_excl_tax",
+                "tax_amount",
+                "amount_incl_tax",
+            )
+        }
+        cells.update({k: x.facts.get(k) for k in ("mpn", "description", "unit", "name")})
+        if d["show_sku"]:
+            cells["sku_no"] = x.facts["sku_no"]
+        lines.append(cells)
+    d["lines"] = lines
+    return d
+
+
+def process(db: Session, renderer: Any) -> bool:
+    j = db.scalar(
+        select(PrintJob)
+        .where(PrintJob.status == "queued")
+        .order_by(PrintJob.created_at)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if not j:
+        return False
+    j.attempts += 1
+    try:
+        with db.begin_nested():
+            v = db.get_one(Revision, j.revision_id)
+            if j.kind == "original" and (missing(v) or approval(db, v) is not True):
+                raise ValueError("approval unavailable")
+            d = projection(db, j, v)
+            status = {"original": "ORIGINAL", "preview": "DRAFT / 草稿", "copy": "COPY / 副本"}[
+                j.kind
+            ]
+            if j.source_id and db.get_one(PrintJob, j.source_id).invalid_reason:
+                status = "VOID / 已失效"
+            d["status"] = status
+            logo = bank = ""
+            if d["logo"]:
+                from yihe_api.files.router import read_available
+
+                obj = d["logo"]
+                asset = db.get_one(FileAsset, UUID(obj["id"]))
+                if asset.company_id != v.company_id or asset.sha256 != obj["sha"]:
+                    raise ValueError("asset mismatch")
+                content = read_available(asset, obj["storage"])
+                if not content.startswith((b"\x89PNG", b"\xff\xd8")):
+                    raise ValueError("unsupported logo")
+                logo = (
+                    "data:image/"
+                    + ("png" if content.startswith(b"\x89") else "jpeg")
+                    + ";base64,"
+                    + base64.b64encode(content).decode()
+                )
+            if v.bank_snapshot_id:
+                b = render_bank_account_snapshot(db, v.company_id, v.bank_snapshot_id)
+                bank = " · ".join([b.account_name, b.bank_name, b.bank_branch or "", b.account_no])
+            pdf = renderer(*layout(d, logo, bank))
+            if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
+                raise ValueError("incomplete PDF")
+            db.add(
+                DocumentRender(
+                    company_id=j.company_id,
+                    job_id=j.id,
+                    sha256=hashlib.sha256(pdf).hexdigest(),
+                    pdf=pdf,
+                    file_key=f"{j.company_id}/{j.id}.pdf",
+                    snapshot=d,
+                    created_by=j.created_by,
+                    updated_by=j.created_by,
+                )
+            )
+            db.flush()
+        j.status = "ready"
+        j.error = None
+    except Exception:
+        j.error = "PDF_RENDER_FAILED"
+        if j.attempts >= 2:
+            j.status = "failed"
+    audit_change(
+        db,
+        source=Source.SYSTEM,
+        company_id=j.company_id,
+        category=Category.BUSINESS,
+        action="quotation.print_" + j.status,
+        entity_type="print_job",
+        entity_id=j.id,
+    )
+    return True

@@ -109,8 +109,12 @@ def migrated_engine():
                 "sales_order_event",
                 "sales_credit_event",
                 "stock_reservation",
+                "print_job",
+                "print_template",
+                "document_render",
             ]
         )
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -138,11 +142,13 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == PRICE_TABLES
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == MERGE_TABLES
         alembic("upgrade", "head")
         alembic("check")
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -286,6 +292,9 @@ def migrated_engine():
                 "sales_order_event",
                 "sales_credit_event",
                 "stock_reservation",
+                "print_job",
+                "print_template",
+                "document_render",
             ]
         )
         with pytest.raises(IntegrityError), engine.begin() as connection:
@@ -305,7 +314,7 @@ def migrated_engine():
 def test_upgrade_downgrade_and_reupgrade(migrated_engine) -> None:
     with migrated_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0031_stock_reservation"
+            "0032_quotation_print"
         )
 
 

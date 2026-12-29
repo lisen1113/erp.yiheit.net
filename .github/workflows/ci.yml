@@ -144,3 +144,19 @@ jobs:
           if [ -n "${POSTGRES_PASSWORD:-}" ]; then
             docker compose -p "$COMPOSE_PROJECT_NAME" down --volumes
           fi
+  quote-pdf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.9'
+      - run: uv sync --frozen --all-packages
+      - run: uv pip install -r apps/worker/print.in
+      - run: .venv/bin/playwright install --with-deps chromium
+      - run: sudo apt-get install -y fonts-noto-cjk poppler-utils
+      - run: .venv/bin/python apps/worker/verify_print.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-quotes
+          path: sample-*.pdf
