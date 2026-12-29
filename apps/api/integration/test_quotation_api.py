@@ -304,12 +304,14 @@ def test_margin_flow(draft):
         db.execute(text("DELETE FROM margin_event"))
 
 
-def build_converted(draft, monkeypatch, lifecycle=False, existing=None):
+def build_converted(draft, monkeypatch, lifecycle=False, existing=None, joint_only=False):
     from yihe_api.pricing.policy import business_date
     from yihe_api.quotations.models import Quotation
 
     client, maker, _, payload = draft
     payload["valid_until"] = str(business_date())
+    if joint_only:
+        payload["payment_origin"] = "custom"
     payload["lines"] = payload["lines"][:1] * 2
     qid = write(client, maker, "POST", URL, payload).json()["resource_id"]
     path = f"{URL}/{qid}/margin"
@@ -392,6 +394,16 @@ def build_converted(draft, monkeypatch, lifecycle=False, existing=None):
         == 200
     )
     assert post(maker, path, dict(base, action="submit", version_no=1)).status_code == 200
+    if joint_only:
+        with session_factory().begin() as db:
+            for person in (user, reviewer):
+                for code in (
+                    "quotation.terms_finance",
+                    "quotation.terms_business",
+                    "quotation.credit_review",
+                ):
+                    grant(db, person, code, "company")
+        return quote, data["version_id"], q.company_id, q.customer_id, other
     for change in (
         dict(state="sent"),
         dict(credit="unknown"),
@@ -1036,4 +1048,152 @@ def test_template_freeze(draft):
         db.execute(
             text("UPDATE print_template SET show_sku=true WHERE id=:id"),
             {"id": UUID(first.json()["resource_id"])},
+        )
+
+
+def test_low_preapproval_binding(draft):
+    from yihe_api.pricing.models import ProductOwnerAssignment
+    from yihe_api.pricing.policy import business_date
+
+    client, maker, _, payload = draft
+    payload["lines"][0]["unit_price"] = "80"
+    with session_factory().begin() as db:
+        sku = db.get_one(ProductSKU, UUID(payload["lines"][0]["sku_id"]))
+        user = db.get_one(User, sku.created_by)
+        admin, _, assigner = create_user(db, sku.company_id, verified=True)
+        for code in ("customer.view", "quotation.approve", "quotation.assign_shipment"):
+            grant(db, admin, code, "company")
+        for code in ("quotation.approve", "quotation.low_price"):
+            grant(db, user, code, "company")
+        db.add(
+            ProductOwnerAssignment(
+                company_id=sku.company_id,
+                sku_id=sku.id,
+                product_owner_user_id=user.id,
+                effective_from=business_date(),
+                created_by=user.id,
+                updated_by=user.id,
+            )
+        )
+        owner = str(user.id)
+    path = URL + "/low-requests"
+    pre = write(client, maker, "POST", path, dict(quote=payload, version_no=0, reason="test"))
+    assert pre.status_code == 200, pre.text
+    stream = pre.json()["resource_id"]
+    path += "/" + stream
+    sign = dict(action="approve", line_no=1, reason="project", version_no=1)
+    assert write(client, maker, "POST", path, sign).status_code == 409
+    assignment = dict(action="assign", owner_id=owner, reason="dispatch", version_no=1)
+    assert write(client, maker, "POST", path, assignment).status_code == 403
+    assigned = write(client, assigner, "POST", path, assignment)
+    assert assigned.status_code == 200, assigned.text
+    res = write(client, maker, "POST", path, dict(sign, version_no=2))
+    assert res.status_code == 200, res.text
+    payload["low_request_id"] = stream
+    assert write(client, maker, "POST", URL, dict(payload, project="changed")).status_code == 409
+    result = write(client, maker, "POST", URL, payload)
+    assert result.status_code == 201, result.text
+    assert write(client, maker, "POST", URL, payload).status_code == 409
+    saved = client.get(URL + "/" + result.json()["resource_id"], headers=maker).json()
+    with session_factory().begin() as db:
+        d = db.get_one(PriceSnapshot, UUID(saved["lines"][0]["price_snapshot_id"])).decision
+        assert d["self_approved_by_product_owner"] and d["approved_by"] == owner
+        assert db.scalar(
+            select(AuditLog.id).where(AuditLog.action == "quotation.low_self_approved")
+        )
+
+
+def test_joint_approval(draft, monkeypatch):
+    from dataclasses import replace
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from yihe_api.quotations import joint, print_data
+
+    client, maker, _, _ = draft
+    path, rid, company, customer, other = build_converted(draft, monkeypatch, joint_only=True)
+    now = datetime.now(UTC)
+    facts = joint.Facts(
+        company,
+        customer,
+        UUID(rid),
+        now,
+        now + timedelta(hours=1),
+        uuid4(),
+        Decimal("9999999999999999"),
+        Decimal(0),
+        Decimal(1),
+        uuid4(),
+        "standard",
+        True,
+        Decimal(0),
+        Decimal("0.3"),
+        False,
+        False,
+        False,
+    )
+    url = path + "/approval"
+
+    def read():
+        return client.get(url + "?revision_id=" + rid, headers=maker).json()
+
+    assert read()["gates"]["credit"] == "unknown"
+    monkeypatch.setattr(joint, "locked_facts", lambda *_: facts)
+    with session_factory().begin() as db:
+        person, _, second = create_user(db, company, verified=True)
+        for code in (
+            "customer.view",
+            "quotation.create",
+            "quotation.approve",
+            "quotation.terms_business",
+        ):
+            grant(db, person, code, "company")
+
+    def post(who, n, action, gate=None, key=None):
+        return write(
+            client,
+            who,
+            "POST",
+            url,
+            dict(revision_id=rid, version_no=n, action=action, gate=gate, reason="synthetic"),
+            key or str(uuid4()),
+        )
+
+    key = str(uuid4())
+    res = post(maker, 0, "submit", key=key)
+    assert res.status_code == 200, res.text
+    assert post(maker, 0, "submit", key=key).headers["Idempotency-Replayed"] == "true"
+    assert post(maker, 1, "approve", "terms.finance").status_code == 403
+    assert post(other, 1, "approve", "terms.finance").status_code == 200
+    assert post(other, 2, "approve", "terms.business").status_code == 403
+    assert post(second, 2, "reject", "terms.business").status_code == 200
+    assert read()["status"] == "rejected"
+    assert post(maker, 3, "submit").status_code == 200
+    for n, gate in enumerate(
+        [
+            "credit.excess",
+            "credit.overdue",
+            "terms.finance",
+            "terms.business",
+            "special.finance",
+            "special.business",
+        ],
+        4,
+    ):
+        result = post(second if gate.endswith("business") else other, n, "approve", gate)
+        assert result.status_code == 200, result.text
+    assert read()["status"] == "approved"
+    with session_factory().begin() as db:
+        assert print_data.approval(db, db.get_one(Revision, UUID(rid)))
+    saved = facts
+    facts = replace(facts, ar=None)
+    assert read()["status"] == "stale"
+    with session_factory().begin() as db:
+        assert not print_data.approval(db, db.get_one(Revision, UUID(rid)))
+    facts = saved
+    assert post(maker, 10, "withdraw").status_code == 200
+    assert read()["status"] == "withdrawn"
+    with pytest.raises(IntegrityError), session_factory().begin() as db:
+        db.execute(
+            text("DELETE FROM quotation_approval_event WHERE stream_id=:rid"), {"rid": UUID(rid)}
         )

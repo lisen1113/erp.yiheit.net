@@ -1,7 +1,6 @@
 """T033: one conversion per quotation, regardless of later order status."""
 
 from dataclasses import asdict, dataclass
-from decimal import Decimal, localcontext
 from typing import Any
 from uuid import UUID
 
@@ -55,7 +54,51 @@ class Evidence:
 
 
 def locked_evidence(db: Session, rev: Revision) -> Evidence | None:
-    """No trusted acceptance or joint approval source yet. Never take request flags."""
+    import hashlib
+
+    from .joint import current, states
+    from .models import DocumentRender, PrintJob
+
+    joint = current(db, rev)
+    if not joint:
+        return None
+    pair = db.execute(
+        select(PrintJob, DocumentRender)
+        .join(DocumentRender, DocumentRender.job_id == PrintJob.id)
+        .where(
+            PrintJob.company_id == rev.company_id,
+            PrintJob.revision_id == rev.id,
+            PrintJob.kind == "original",
+            PrintJob.status == "ready",
+            PrintJob.invalid_reason.is_(None),
+        )
+        .with_for_update()
+    ).first()
+    if not pair or hashlib.sha256(pair[1].pdf).hexdigest() != pair[1].sha256:
+        return None
+    sent = locked_delivery(db, rev, joint.id, pair[0].id, pair[1].sha256)
+    if not sent:
+        return None
+    snap = joint.snapshot
+    gates = states(snap["basis"], snap["votes"])
+    return Evidence(
+        rev.company_id,
+        rev.id,
+        "accepted",
+        joint.id,
+        sent[0],
+        sent[1],
+        gates["credit"],
+        gates["terms"],
+        gates["special"],
+        rev.header["payment_days"],
+    )
+
+
+def locked_delivery(
+    db: Session, rev: Revision, approval_id: UUID, job_id: UUID, sha256: str
+) -> tuple[UUID, UUID] | None:
+    """Trusted send and customer acceptance tied to this version, approval and original."""
     return None
 
 
@@ -114,15 +157,10 @@ def validate_lines(db: Session, rev: Revision, lines: list[Line]) -> None:
             or "min_floor_price_excl_tax" not in price.decision
         ):
             raise Blocked(rev.quotation_id, "PRICE_UNKNOWN")
-        floor = price.decision["min_floor_price_excl_tax"]
-        with localcontext() as ctx:
-            ctx.prec = 48
-            if price.decision.get("low_price_approval_status") != "NOT_REQUIRED" or (
-                floor is not None
-                and x.unit_price
-                < Decimal(str(floor)) * (1 + x.tax_rate if rev.tax_inclusive else Decimal(1))
-            ):
-                raise Blocked(rev.quotation_id, "LOW_PRICE_UNVERIFIED")
+        from .joint import floor_valid
+
+        if not floor_valid(db, rev, x):
+            raise Blocked(rev.quotation_id, "LOW_PRICE_UNVERIFIED")
     for name in amounts_dict(rev):
         if sum(getattr(x, name) for x in lines) != getattr(rev, name):
             raise Blocked(rev.quotation_id, "TOTAL_MISMATCH")
@@ -177,7 +215,17 @@ def convert(
         for gate in ("credit", "terms", "special"):
             if getattr(proof, gate) not in ("approved", "not_required"):
                 raise Blocked(id, gate.upper() + "_UNVERIFIED")
-        if proof.payment_days != pair[1].payment_terms_days:
+        if (
+            rev.header.get("baseline_days") != pair[1].payment_terms_days
+            or proof.payment_days != rev.header.get("payment_days")
+            or (
+                (
+                    proof.payment_days > pair[1].payment_terms_days
+                    or rev.header.get("payment_origin") != "standard"
+                )
+                and proof.terms != "approved"
+            )
+        ):
             raise Blocked(id, "TERMS_CHANGED")
         event = tx.scalar(history(company, rev.id).limit(1))
         rule = active(tx, company)

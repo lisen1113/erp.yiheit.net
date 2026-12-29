@@ -85,12 +85,23 @@ DOCUMENT_APPROVAL_IDENTITY: (
 ) = None
 
 
+@dataclass(frozen=True)
+class BoundPriceApproval:
+    applicant: UUID
+    owner: UUID
+    signer: UUID
+    id: UUID
+    at: str
+    reason: str
+
+
 def capture_price_snapshot(
     db: Session,
     actor: Actor,
     context: PriceCapture,
     *,
     approval_reason: str | None = None,
+    bound: BoundPriceApproval | None = None,
     negative_margin: bool = False,
 ) -> PriceSnapshot:
     now = datetime.now(UTC)
@@ -108,11 +119,18 @@ def capture_price_snapshot(
     approval = None
     approval_id = None
     identity = None
+    signer = bound.signer if bound else actor.user_id
+    if bound and (not assessment.below_floor or bound.applicant != actor.user_id):
+        raise PermissionError("STALE_APPROVAL")
     if assessment.below_floor:
+        if bound:
+            approval_reason = bound.reason
         if approval_reason is None:
             raise PermissionError("LOW_PRICE_APPROVAL_REQUIRED")
         resolver = DOCUMENT_APPROVAL_IDENTITY
-        if (
+        if bound:
+            identity = DocumentApprovalIdentity(bound.applicant, bound.owner)
+        if not bound and (
             resolver is None
             or (
                 identity := resolver(
@@ -124,11 +142,13 @@ def capture_price_snapshot(
             or identity.shipment_owner_id is None
         ):
             raise PermissionError("DOCUMENT_APPROVAL_IDENTITY_REQUIRED")
+        if not identity or not identity.applicant_id or not identity.shipment_owner_id:
+            raise PermissionError("DOCUMENT_APPROVAL_IDENTITY_REQUIRED")
         scopes = db.scalar(
             select(ProductOwnerAssignment.id)
             .where(
                 ProductOwnerAssignment.company_id == actor.company_id,
-                ProductOwnerAssignment.product_owner_user_id == actor.user_id,
+                ProductOwnerAssignment.product_owner_user_id == signer,
                 ProductOwnerAssignment.sku_id == context.sku_id,
                 ProductOwnerAssignment.effective_from <= day,
                 or_(
@@ -141,12 +161,12 @@ def capture_price_snapshot(
         )
         approval = authorize_low_price(
             applicant=identity.applicant_id,
-            approver=actor.user_id,
+            approver=signer,
             shipment_owner=identity.shipment_owner_id,
             has_effective_product_scope=scopes is not None,
             reason=approval_reason,
         )
-        approval_id = uuid4()
+        approval_id = bound.id if bound else uuid4()
     snapshot = PriceSnapshot(
         company_id=actor.company_id,
         sku_id=context.sku_id,
@@ -173,8 +193,8 @@ def capture_price_snapshot(
             "low_price_approval_id": str(approval_id) if approval_id else None,
             "self_approved_by_product_owner": approval.self_approved if approval else False,
             "approval_reason": approval.reason if approval else None,
-            "approved_by": str(actor.user_id) if approval else None,
-            "approved_at": now.isoformat() if approval else None,
+            "approved_by": str(signer) if approval else None,
+            "approved_at": bound.at if bound else now.isoformat() if approval else None,
             "applicant_id": str(identity.applicant_id) if identity else None,
             "floor_difference": str(assessment.floor_difference)
             if assessment.below_floor
@@ -226,6 +246,7 @@ def capture_customer_price_snapshot(
     actual_price: Decimal,
     tax_rate: Decimal | None = None,
     approval_reason: str | None = None,
+    bound: BoundPriceApproval | None = None,
     negative_margin: bool = False,
 ) -> PriceSnapshot:
     """Capture a decision using the governed customer classification."""
@@ -240,6 +261,7 @@ def capture_customer_price_snapshot(
             tax_rate=tax_rate,
         ),
         approval_reason=approval_reason,
+        bound=bound,
         negative_margin=negative_margin,
     )
 

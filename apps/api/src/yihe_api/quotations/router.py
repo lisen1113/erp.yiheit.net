@@ -60,6 +60,9 @@ class QuoteInput(BaseModel):
     currency_code: Literal["CNY"] = "CNY"
     tax_inclusive: bool = True
     language: Literal["zh", "en"] = "zh"
+    low_request_id: UUID | None = None
+    payment_days: int | None = Field(default=None, ge=0, le=36500)
+    payment_origin: Literal["standard", "custom"] = "standard"
     project: str = Field(default="", max_length=150)
     payment_terms: str = Field(default="", max_length=500)
     delivery_terms: str = Field(default="", max_length=500)
@@ -121,6 +124,11 @@ def save(
             raise ApiError(ErrorCode.NOT_FOUND)
         org = tx.get_one(Company, company)
         header: dict[str, Any] = {
+            "baseline_days": pair[1].payment_terms_days,
+            "payment_days": pair[1].payment_terms_days
+            if data.payment_days is None
+            else data.payment_days,
+            "payment_origin": data.payment_origin,
             "customer_name": pair[1].name,
             "customer_no": pair[0].customer_no,
             "channel": pair[0].is_channel_customer,
@@ -197,7 +205,12 @@ def save(
             for key in sorted({item.sku_id for item in data.lines})
         }
         frozen = []
-        revision_id = uuid4()
+        from .low_price import bind
+
+        pre = bind(tx, request, actor, data, pair[0], id)
+        revision_id = UUID(pre["revision"]) if pre else uuid4()
+        if pre:
+            header["low_request_id"] = str(data.low_request_id)
         for index, item in enumerate(data.lines, 1):
             sku = locked[item.sku_id]
             spu = service.get(tx, ProductSPU, company, sku.spu_id)
@@ -232,8 +245,8 @@ def save(
             if floor is not None and item.unit_price < floor * (
                 factor if data.tax_inclusive else Decimal(1)
             ):
-                # No trusted shipment owner exists yet. Never infer it from the salesperson.
-                raise FinalFailure(ErrorCode.QUOTATION_LOW_PRICE)
+                if str(index) not in pre.get("ids", {}):
+                    raise FinalFailure(ErrorCode.QUOTATION_LOW_PRICE)
             gross = (
                 item.unit_price
                 if data.tax_inclusive
@@ -241,7 +254,20 @@ def save(
             )
             if gross >= 10**12:
                 raise FinalFailure(ErrorCode.VALIDATION_ERROR)
-            line_id = uuid4()
+            signed = pre.get("signatures", {}).get(str(index))
+            line_id = UUID(pre["ids"][str(index)]) if signed else uuid4()
+            evidence = (
+                pricing.BoundPriceApproval(
+                    actor.user_id,
+                    UUID(pre["owner"]),
+                    UUID(signed["by"]),
+                    UUID(signed["id"]),
+                    signed["at"],
+                    signed["reason"],
+                )
+                if signed
+                else None
+            )
             with localcontext() as ctx:
                 ctx.prec = 48
                 net = item.unit_price / factor if data.tax_inclusive else item.unit_price
@@ -253,6 +279,7 @@ def save(
                         sku_id=sku.id,
                         document_line_version_id=line_id,
                         actual_price=net,
+                        bound=evidence,
                         tax_rate=tax.rate,
                     )
                 except PermissionError as exc:

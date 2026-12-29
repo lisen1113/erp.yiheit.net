@@ -16,8 +16,9 @@ from .print_layout import layout
 
 
 def approval(db: Session, v: Revision) -> bool:
-    """No joint approval provider. Never accept a request assertion."""
-    return False
+    from .joint import current
+
+    return current(db, v) is not None
 
 
 def freeze(db: Session, company: UUID, employee: UUID, language: str) -> dict[str, Any]:
@@ -161,6 +162,8 @@ def process(db: Session, renderer: Any) -> bool:
             pdf = renderer(*layout(d, logo, bank))
             if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
                 raise ValueError("incomplete PDF")
+            if j.kind == "original" and approval(db, v) is not True:
+                raise ValueError("approval expired")
             db.add(
                 DocumentRender(
                     company_id=j.company_id,
