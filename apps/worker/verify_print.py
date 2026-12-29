@@ -67,6 +67,7 @@ for lang in ("zh", "en"):
     for i, page in enumerate(pages, 1):
         compact = "".join(page.split())
         assert "sample-verification" in compact and f"{i}/{len(pages)}" in compact, compact[-100:]
+        assert ("报价单" if zh else "Quotation") in compact and "DRAFT" in compact
         if "PN" in compact:
             assert ("产品" if zh else "Product") in compact
         assert ("10,650.00" in compact) == (i == len(pages))
@@ -112,6 +113,8 @@ for kind in ("order", "delivery", "purchase", "statement", "notice", "dispatch",
     assert len(pages) > 1
     for i, page in enumerate(pages, 1):
         compact = "".join(page.split())
+        if kind in ("dispatch", "overlay"):
+            assert "合成客户" in compact
         assert "TEST039" in compact and "测试样张" in compact, (kind, i, compact[:120])
         assert "sample-verification" in compact and f"{i}/{len(pages)}" in compact
         assert ("10,650.00" in compact) == (kind != "delivery" and i == len(pages))

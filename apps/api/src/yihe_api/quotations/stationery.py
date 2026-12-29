@@ -57,9 +57,10 @@ def frame(
         )
     )
     mark = "" if status == "ORIGINAL" or dot else f"<aside>{label}</aside>"
+    customer = "<br>客户 " + val("customer_name") if dot else ""
     head = f"""{mark}<header>
 <div>{left}</div><div><strong>{title}</strong> · {label}
-<br>{val("no")} / V{val("version")}</div></header>"""
+<br>{val("no")} / V{val("version")}{customer}</div></header>"""
     address = "" if overlay else " · ".join(val(k) for k in ("address", "telephone", "website"))
     footer = f"""<div style="font:9px 'Noto Sans CJK SC';width:100%;text-align:center;color:black">
 {address}<br>{val("time")} · T{val("edition")} / V{val("version")} · L1

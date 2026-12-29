@@ -30,12 +30,25 @@ def chromium(html: str, footer: str) -> bytes:
             page.evaluate("document.fonts.ready")
             if page.evaluate("Array.from(document.images).some(i=>!i.naturalWidth)"):
                 raise ValueError("Logo unavailable")
+            # Chromium repeats the native header even on short final pages.
+            header = page.evaluate("""() => {
+                const h = document.querySelector('header');
+                if (!h) throw new Error('Missing document header');
+                h.remove();
+                return h.outerHTML;
+            }""")
+            style = """<style>header{display:flex;justify-content:space-between;
+                font:11px/15px 'Noto Sans CJK SC';width:100%;margin:2mm 11mm;
+                border-bottom:2px solid #222;overflow-wrap:anywhere}
+                header div:last-child{text-align:right}
+                strong{font-size:15px}img{max-height:30px;max-width:120px;display:block}
+                </style>"""
             return page.pdf(
                 format="A4",
                 prefer_css_page_size=True,
                 display_header_footer=True,
                 print_background=True,
-                header_template="<span></span>",
+                header_template=style + header,
                 footer_template=footer,
                 margin={"top": "30mm", "right": "11mm", "bottom": "22mm", "left": "11mm"},
             )
