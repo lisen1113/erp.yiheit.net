@@ -120,8 +120,9 @@ def sample_layout(
             raise ValueError("Frozen amount mismatch")
         total = f"合计 CNY {amounts:,.2f}"
     paper = "215.9mm 139.7mm" if dot else "A4"
-    border = "none" if overlay else "1px solid black"
-    headings = "".join(f"<th>{'' if overlay else s}</th>" for s in labels)
+    border = "1px solid transparent" if overlay else "1px solid black"
+    hidden = ' style="visibility:hidden"' if overlay else ""
+    headings = "".join(f"<th{hidden}>{s}</th>" for s in labels)
     caption = "供应商" if kind == "purchase" else "客户"
     html = f"""<!doctype html><meta charset=utf-8><style>
 @page{{size:{paper}}}body{{margin:0;font:10pt/5mm 'Noto Sans CJK SC';overflow-wrap:anywhere}}

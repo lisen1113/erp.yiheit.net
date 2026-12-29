@@ -1,6 +1,7 @@
 """CI-only synthetic fixture, no production data."""
 
 import hashlib
+import re
 import subprocess
 from pathlib import Path
 
@@ -123,4 +124,19 @@ for kind in ("order", "delivery", "purchase", "statement", "notice", "dispatch",
     assert all(body.count(f"{prefix}{i:03}") == 1 for i in range(1, 101))
     if kind in ("dispatch", "overlay"):
         assert "合成客户" in body and "113.00" in body and "签收" in body
+        per_page = [re.findall(r"设备[0-9]{3}", "".join(p.split())) for p in pages]
+        if kind == "dispatch":
+            full_rows = per_page
+        else:
+            assert per_page == full_rows, "Preprinted forms must retain row positions"
     print(kind, len(pages), hashlib.sha256(pdf).hexdigest())
+
+
+# Short sample for finance to check the complete voucher on one sheet.
+short = dict(sample, lines=sample["lines"][1:5], totals=["400.00", "26.00", "426.00"])
+file = Path("sample-dispatch-single.pdf")
+pdf = chromium(*sample_layout(short, "dispatch", price_access=True))
+file.write_bytes(pdf)
+text = subprocess.check_output(["pdftotext", "-layout", str(file), "-"]).decode()
+assert text.count("\f") == 1 and "426.00" in text and "合成客户" in text
+print("dispatch-single", 1, hashlib.sha256(pdf).hexdigest())
