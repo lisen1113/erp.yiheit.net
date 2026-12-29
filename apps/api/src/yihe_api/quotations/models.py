@@ -379,3 +379,22 @@ class DocumentRender(PrintRecord, Base):
     file_key: Mapped[str] = mapped_column(unique=True)
     pdf: Mapped[bytes] = mapped_column(deferred=True)
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ApprovalEvent(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
+    __tablename__ = "quotation_approval_event"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "stream_id", "kind", "version_no", name="uq_approval_event_sequence"
+        ),
+        CheckConstraint(
+            "version_no>0 AND kind IN ('low','joint') AND length(trim(reason))>0",
+            name="approval_event_kind",
+        ),
+    )
+    stream_id: Mapped[UUID]
+    kind: Mapped[str]
+    action: Mapped[str]
+    reason: Mapped[str]
+    trace_id: Mapped[str]
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)

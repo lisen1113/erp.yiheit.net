@@ -6,7 +6,7 @@ import { createAuthSession } from "../../lib/auth-session";
 import { apiRequest, ApiRequestError, createIdempotentOperation } from "../../lib/api-client";
 
 type Quote = components["schemas"]["QuoteInput"];
-type Result = Quote & {version_id:string;header:{project?:string;language:string;payment_terms:string;delivery_terms:string};id:string;quote_no:string;version_no:number;quote_date:string;amount_excl_tax:string;tax_amount:string;amount_incl_tax:string};
+type Result = Quote & {version_id:string;header:{payment_days?:number;payment_origin?:string;project?:string;language:string;payment_terms:string;delivery_terms:string};id:string;quote_no:string;version_no:number;quote_date:string;amount_excl_tax:string;tax_amount:string;amount_incl_tax:string};
 type Option = {label:string;value:string};
 type Login = {username:string; password:string; otp:string};
 const base = "/api/v1/quotations";
@@ -82,7 +82,7 @@ export default function Quotations(){
  async function open(id:string,v=""){
    const res=await apiRequest<Result>(`/api/v1/quotations/${encodeURIComponent(id)}${v?"?version_no="+encodeURIComponent(v):""}`,{headers:headers()});
    const q=res.data;setSaved(q);setLookup(id);setVersion(String(q.version_no));
-   form.resetFields();form.setFieldsValue({customer_id:q.customer_id,language:q.header.language,project:q.header.project,payment_terms:q.header.payment_terms,delivery_terms:q.header.delivery_terms,tax_inclusive:q.tax_inclusive,valid_until:q.valid_until,lines:q.lines.map(({sku_id,quantity,unit_price})=>({sku_id,quantity,unit_price}))});
+   form.resetFields();form.setFieldsValue({customer_id:q.customer_id,language:q.header.language,project:q.header.project,payment_days:q.header.payment_days,payment_origin:q.header.payment_origin,payment_terms:q.header.payment_terms,delivery_terms:q.header.delivery_terms,tax_inclusive:q.tax_inclusive,valid_until:q.valid_until,lines:q.lines.map(({sku_id,quantity,unit_price})=>({sku_id,quantity,unit_price}))});
    await customer(q.customer_id);form.setFieldValue("contact_id",q.contact_id);
  }
  async function save(v:Quote){
@@ -114,6 +114,7 @@ export default function Quotations(){
  <Button disabled={busy||!order} onClick={()=>void run(traceOrder)}>查询来源报价版本</Button>{source&&<span>订单号 {source}</span>}
  </Space></Card>
  {order&&<OrderPanel id={order} key={order} headers={headers} run={run} busy={busy}/>}
+ <ApprovalPanel key={saved?.version_id??"new"} saved={saved} headers={headers} run={run} values={()=>form.validateFields()} bind={id=>form.setFieldValue("low_request_id",id)} busy={busy}/>
  {saved&&<PrintPanel key={saved.version_id} saved={saved} headers={headers} run={run}/>}
  {saved&&<Card title={saved.quote_no+" · v"+saved.version_no+" · "+saved.quote_date}>
  <Table rowKey="key" pagination={false} dataSource={saved.lines.map((x,i)=>({...x,key:i}))} columns={["sku_no","description","quantity","unit_price","tax_rate","amount_excl_tax","tax_amount","amount_incl_tax","adjustment"].map((k,i)=>({dataIndex:k,title:["SKU","描述","数量","单价","税率","未税","税额","含税","尾差"][i]}))}/>
@@ -129,6 +130,10 @@ export default function Quotations(){
  <Form.Item label="描述语言" name="language"><Select options={[{value:"zh",label:"中文"},{value:"en",label:"英文"}]}/></Form.Item>
  </Space>
  <Form.Item name="company_bank_account_id" label="收款账户 ID（授权时选填，修订需重新确认）"><Input/></Form.Item>
+ <Space wrap>
+ <Form.Item name="payment_days" label="约定账期（天，留空沿用客户授权）" getValueFromEvent={e=>e.target.value===""?undefined:Number(e.target.value)}><Input type="number" min={0} step={1}/></Form.Item>
+ <Form.Item name="payment_origin" label="账期起算" initialValue="standard"><Select style={{width:180}} options={[{value:"standard",label:"标准起算"},{value:"custom",label:"特殊起算（需双签）"}]}/></Form.Item>
+ <Form.Item name="low_request_id" label="绑定的低价申请" normalize={v=>v||undefined}><Input readOnly allowClear/></Form.Item></Space>
  <Form.Item name="payment_terms" label="付款条件"><Input/></Form.Item>
  <Form.Item name="delivery_terms" label="交付条件"><Input/></Form.Item>
  <Form.List name="lines">{(fields,{add,remove})=><>
@@ -412,4 +417,62 @@ function PrintPanel({saved,headers,run}:{saved:Result;headers:()=>HeadersInit;ru
  <label><input type="checkbox" checked={sku} onChange={e=>setSku(e.target.checked)}/>显示内部编码</label>
  <Button onClick={()=>submit("/api/v1/quotation-templates/publish",{language:lang,show_sku:sku,version_no:edition?.edition??0})}>发布新版（仅影响后续保存）</Button></Space>}
  </Card>
+}
+
+type ApprovalView={version_no:number;status:string;gates:Record<string,string>;pending:string[];days:number;baseline:number;credit:Record<string,string>|null;special?:Record<string,string>};
+type PreView={version_no:number;action:string;owner?:string;lines:{line_no:number;sku:string;quantity:string;net:string;floor?:string;signed:boolean}[]};
+const approvalLabels:Record<string,string>={credit:"信用",floor:"最低价",terms:"账期",special:"特殊付款",margin:"毛利",finance:"财务",business:"业务负责人",overdue:"逾期",excess:"超限",draft:"未提交",pending:"待审",approved:"已通过",unknown:"缺少可信依据",stale:"已失效或需重评",not_required:"无需审批",rejected:"已驳回",withdrawn:"已撤回"};
+function ApprovalPanel({saved,headers,run,values,bind,busy}:{saved?:Result;headers:()=>HeadersInit;run:(fn:()=>Promise<void>)=>Promise<void>;values:()=>Promise<Quote>;bind:(id:string)=>void;busy:boolean}){
+ const [reason,note]=useState("");
+ const [joint,show]=useState<ApprovalView>();
+ const [requestId,selectRequest]=useState("");
+ const [owner,assign]=useState("");
+ const [pre,setPre]=useState<PreView>();
+ const low=`${base}/low-requests` as const;
+ const review=`${base}/${saved?.id}/approval` as const;
+ const disabled=busy||!reason.trim();
+ async function reload(){
+   const res=await apiRequest<ApprovalView>(`${review}?revision_id=${saved?.version_id}`,{headers:headers()});
+   show(res.data);
+ }
+ async function lookup(id:string){
+   const res=await apiRequest<PreView>(`${low}/${encodeURIComponent(id)}`,{headers:headers()});
+   setPre(res.data);
+ }
+ async function post(path:`/api/${string}`,data:object){
+   const res=await createIdempotentOperation<{resource_id:string}>(path,{method:"POST",headers:headers(),body:JSON.stringify({...data,reason})}).send();
+   return res.data.resource_id;
+ }
+ function decide(action:string,gate?:string){
+   void run(async()=>{await post(review,{action,gate,revision_id:saved?.version_id,version_no:joint?.version_no});await reload()});
+ }
+ function sign(action:string,line_no?:number){
+   void run(async()=>{await post(`${low}/${encodeURIComponent(requestId)}`,{action,line_no,owner_id:action==="assign"?owner:undefined,version_no:pre?.version_no});await lookup(requestId)});
+ }
+ async function prepare(){
+   const v=await values();
+   const id=await post(low,{quotation_id:saved?.id,version_no:saved?.version_no??0,quote:{...v,low_request_id:null,valid_until:v.valid_until||null,company_bank_account_id:v.company_bank_account_id||null}});
+   selectRequest(id);await lookup(id);
+ }
+ return <Card title="报价审批" size="small"><Space direction="vertical" style={{width:"100%"}}>
+ <Input value={reason} onChange={e=>note(e.target.value)} maxLength={100} placeholder="本次操作原因（必填）"/>
+ <Typography.Text strong>低价预申请</Typography.Text>
+ <Space wrap><Button disabled={disabled} onClick={()=>void run(prepare)}>按当前表单申请</Button>
+ <Input value={requestId} style={{width:340}} placeholder="预申请 ID" onChange={e=>{selectRequest(e.target.value.trim());setPre(undefined)}}/>
+ <Button disabled={!requestId||busy} onClick={()=>void run(()=>lookup(requestId))}>读取申请</Button></Space>
+ {pre&&<><Space wrap>版本 {pre.version_no} · {pre.action} · 出货负责人 {pre.owner??"待指派"}
+ <Input placeholder="出货负责人用户 ID" value={owner} onChange={e=>assign(e.target.value.trim())}/>
+ <Button disabled={disabled||!owner} onClick={()=>sign("assign")}>独立指派（清除原签署）</Button></Space>
+ {pre.lines.map(l=><Space wrap key={l.line_no}>第 {l.line_no} 行 · {l.sku} · 数量 {l.quantity} · 未税价 {l.net} {l.floor&&" · 限价 "+l.floor}
+ {l.signed?"已签署":<><Button disabled={disabled} onClick={()=>sign("approve",l.line_no)}>批准低价</Button><Button danger disabled={disabled} onClick={()=>sign("reject",l.line_no)}>驳回</Button></>}</Space>)}
+ <Button disabled={!pre.lines.every(l=>l.signed)||pre.action==="low_bound"} onClick={()=>bind(requestId)}>带入本次保存</Button></>}
+ {saved&&<><Space wrap><Typography.Text strong>联合审批 · V{saved.version_no}</Typography.Text><Button disabled={busy} onClick={()=>void run(reload)}>检查五项门禁</Button></Space>
+ {joint&&<><Space wrap>{approvalLabels[joint.status]} · 约定 {joint.days} 天 / 授权 {joint.baseline} 天
+ <Button disabled={disabled} onClick={()=>decide("submit")}>提交或重评</Button><Button disabled={disabled} onClick={()=>decide("withdraw")}>撤回</Button></Space>
+ <Space wrap>{Object.entries(joint.gates).map(([g,s])=><Alert key={g} type={s==="unknown"?"warning":"info"} message={approvalLabels[g]+" · "+approvalLabels[s]}/>)}</Space>
+ {joint.credit&&<p>额度 {joint.credit.limit} · 预计占用 {joint.credit.total??"未知"} · 超限 {joint.credit.excess??"未知"} · 逾期 {joint.credit.overdue??"未知"}</p>}
+ {joint.special&&<p>标准条件 {joint.special.standard} · 约定预付比例 {joint.special.prepayment} · 最低比例 {joint.special.minimum}</p>}
+ {joint.status==="pending"&&joint.pending.map(g=><Space key={g}>{g.split(".").map(k=>approvalLabels[k]).join(" / ")}
+ <Button disabled={disabled} onClick={()=>decide("approve",g)}>批准该项</Button><Button danger disabled={disabled} onClick={()=>decide("reject",g)}>驳回本轮</Button></Space>)}</>}</>}
+ </Space></Card>
 }

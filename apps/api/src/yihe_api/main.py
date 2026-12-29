@@ -26,7 +26,9 @@ from yihe_api.products.governance import router as products_router
 from yihe_api.products.imports import router as product_import_router
 from yihe_api.quotations.conversion import router as conversion_router
 from yihe_api.quotations.credit import router as credit_router
+from yihe_api.quotations.joint import router as joint_router
 from yihe_api.quotations.lifecycle import router as lifecycle_router
+from yihe_api.quotations.low_price import router as low_router
 from yihe_api.quotations.margin import router as margin_router
 from yihe_api.quotations.print_api import router as print_router
 from yihe_api.quotations.reservation import router as reservation_router
@@ -93,6 +95,8 @@ app.include_router(reservation_router, prefix="/api/v1")
 app.include_router(lifecycle_router, prefix="/api/v1")
 app.include_router(margin_router, prefix="/api/v1")
 app.include_router(print_router, prefix="/api/v1")
+app.include_router(low_router, prefix="/api/v1")
+app.include_router(joint_router, prefix="/api/v1")
 app.include_router(quotation_router, prefix="/api/v1")
 app.include_router(pricing_router, prefix="/api/v1")
 app.include_router(product_dedup_router, prefix="/api/v1")
