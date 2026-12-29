@@ -32,11 +32,12 @@ def chromium(html: str, footer: str) -> bytes:
                 raise ValueError("Logo unavailable")
             return page.pdf(
                 format="A4",
+                prefer_css_page_size=True,
                 display_header_footer=True,
                 print_background=True,
                 header_template="<span></span>",
                 footer_template=footer,
-                margin={"top": "13mm", "right": "11mm", "bottom": "22mm", "left": "11mm"},
+                margin={"top": "30mm", "right": "11mm", "bottom": "22mm", "left": "11mm"},
             )
         finally:
             browser.close()

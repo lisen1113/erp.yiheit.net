@@ -137,7 +137,7 @@ def process(db: Session, renderer: Any) -> bool:
                 j.kind
             ]
             if j.source_id and db.get_one(PrintJob, j.source_id).invalid_reason:
-                status = "VOID / 已失效"
+                status = "INVALID / COPY"
             d["status"] = status
             logo = bank = ""
             if d["logo"]:

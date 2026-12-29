@@ -6,6 +6,7 @@ from pathlib import Path
 
 from print_worker import chromium
 from yihe_api.quotations.print_layout import layout
+from yihe_api.quotations.stationery import sample_layout
 
 for lang in ("zh", "en"):
     zh = lang == "zh"
@@ -73,3 +74,50 @@ for lang in ("zh", "en"):
     assert "10,000.00" in body and "650.00" in body.replace("10,650.00", "")
     assert "壹万零陆佰伍拾元整" in body
     print(lang, len(pages), hashlib.sha256(pdf).hexdigest())
+
+# T039 fixtures use synthetic data only. No document can be posted here.
+sample = dict(
+    d,
+    language="zh",
+    customer_name="合成客户",
+    supplier_name="合成供应商",
+    inclusive=True,
+    status="COPY",
+    no="TEST039",
+)
+for item in sample["lines"]:
+    item.update(
+        name=f"设备{item['line_no']:03}",
+        unit_price=item["amount_incl_tax"] + ".00",
+        description="长规格" * 12 if item["line_no"] == 1 else "测试",
+        reference=f"REF{item['line_no']:03}",
+        due="2026-12-31",
+    )
+for kind in ("order", "delivery", "purchase", "statement", "notice", "dispatch", "overlay"):
+    output = sample_layout(
+        sample,
+        "dispatch" if kind == "overlay" else kind,
+        price_access=True,
+        overlay=kind == "overlay",
+    )
+    pdf = chromium(*output)
+    file = Path(f"sample-{kind}.pdf")
+    file.write_bytes(pdf)
+    pages = (
+        subprocess.check_output(["pdftotext", "-layout", str(file), "-"])
+        .decode()
+        .strip()
+        .split("\f")
+    )
+    assert len(pages) > 1
+    for i, page in enumerate(pages, 1):
+        compact = "".join(page.split())
+        assert "TEST039" in compact and "测试样张" in compact, (kind, i, compact[:120])
+        assert "sample-verification" in compact and f"{i}/{len(pages)}" in compact
+        assert ("10,650.00" in compact) == (kind != "delivery" and i == len(pages))
+    body = "".join("".join(pages).split())
+    prefix = "REF" if kind in ("statement", "notice") else "设备"
+    assert all(body.count(f"{prefix}{i:03}") == 1 for i in range(1, 101))
+    if kind in ("dispatch", "overlay"):
+        assert "合成客户" in body and "113.00" in body and "签收" in body
+    print(kind, len(pages), hashlib.sha256(pdf).hexdigest())
