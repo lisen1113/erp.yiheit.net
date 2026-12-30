@@ -130,6 +130,8 @@ overflow-wrap:anywhere;width:187mm}}
 aside{{position:fixed;top:44%;left:15%;transform:rotate(-32deg);color:#aa431c25;font-size:42pt}}
 .info,.summary,article{{display:grid;grid-template-columns:54% 46%;gap:0}}
 .info{{border-top:2px solid #ba4725;background:#f0f5f5;padding:3mm;margin-bottom:4mm}}
+.info>div:first-child{{padding-right:6mm;border-right:1px solid #c5d7d8}}
+.info>div:last-child{{padding-left:6mm}}
 span{{color:#28585a;font-size:9pt;margin-right:2mm}}
 table{{border-collapse:collapse;table-layout:fixed;width:100%;font-size:8.5pt}}
 th,td{{padding:1.45mm .55mm;text-align:right;border-bottom:.2mm solid #bbc4ca}}

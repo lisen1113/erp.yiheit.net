@@ -50,10 +50,18 @@ PAGINATE = r"""// Chromium measures text after fonts load. All document values s
     for (const row of rows) {
         body.append(row);
         if (fits()) continue;
-        row.remove();
-        if (body.rows.length || sheet.querySelector(".info")) next();
-        body.append(row);
-        if (fits()) continue;
+        const rowHeight = row.getBoundingClientRect().height;
+        const fullPage = limit - table.tHead.getBoundingClientRect().height - 2;
+        const available = limit - sheet.getBoundingClientRect().height + rowHeight;
+        // Only split a line taller than a fresh page. Use leftover space for its first part.
+        const detailStart = row.querySelector(".spec").getBoundingClientRect().top
+            - row.getBoundingClientRect().top;
+        if (rowHeight <= fullPage || available < detailStart + 60) {
+            row.remove();
+            next();
+            body.append(row);
+            if (fits()) continue;
+        }
         const number = row.cells[0].textContent;
         let part = row;
         let remaining = Array.from(row.querySelector(".spec").textContent);

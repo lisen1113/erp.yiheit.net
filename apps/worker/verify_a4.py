@@ -171,6 +171,7 @@ def verify():
                     if row["mpn"]:
                         assert text.count(row["mpn"]) == 1
                 if case == "long":
+                    assert "QX002" in compact[0], "Unused first-page space"
                     assert "END040" in text and ("续" if lang == "zh" else "cont.") in text
                 for amount in data["totals"]:
                     assert format(Decimal(amount), ",.2f") in compact[-1], (key, amount)
