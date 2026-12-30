@@ -20,10 +20,12 @@ def note():
         code="CODE",
         status="COPY",
         customer_name="合成客户",
+        supplier_name="合成供应商",
         inclusive=True,
         lines=[
             dict(
                 line_no=1,
+                sku_no="T-1",
                 name="设备",
                 description="TEST",
                 quantity="1.0000",
@@ -76,3 +78,37 @@ def test_total_mismatch(note):
     note["totals"][2] = "1.00"
     with pytest.raises(ValueError):
         sample_layout(note, "dispatch", price_access=True)
+
+
+@pytest.mark.parametrize("kind", ["receipt", "dispatch"])
+def test_triplicate_ticket(note, kind):
+    with pytest.raises(PermissionError):
+        sample_layout(note, kind)
+    note["lines"][0]["remark"] = "<test>"
+    note["settled"] = "0.00"
+    html, foot = sample_layout(note, kind, price_access=True)
+    assert html.count("<table>") == 1 and html.count("<th>") == 7
+    assert "241mm 139.7mm" in html and "打印时间" in foot
+    assert "NEVER" not in html and "&lt;test&gt;" in html
+    assert "优惠金额　</span>" in html
+    if kind == "receipt":
+        assert "实付金额　0.00" in html and "入库仓库" in html and "合成供应商" in html
+        assert "合成客户" not in html and "运单号" not in html
+    else:
+        assert "实收金额　0.00" in html and "出库仓库" in html and "运单号" in html
+        assert "合成供应商" not in html
+
+
+@pytest.mark.parametrize(
+    "field", ["sku_no", "unit", "quantity", "name", "unit_price", "amount_incl_tax"]
+)
+def test_inbound_incomplete(note, field):
+    note["lines"][0][field] = ""
+    with pytest.raises((ValueError, InvalidOperation)):
+        sample_layout(note, "receipt", price_access=True)
+
+
+def test_inbound_supplier_required(note):
+    note["supplier_name"] = " "
+    with pytest.raises(ValueError):
+        sample_layout(note, "receipt", price_access=True)
