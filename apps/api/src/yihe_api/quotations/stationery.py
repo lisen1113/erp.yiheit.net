@@ -82,6 +82,8 @@ def frame(
 {address}<br>{stamp} · T{val("edition")} / V{val("version")} · {revision}
  · {val("code")} · {"Page" if en else "页"}
 <span class="pageNumber"></span>/<span class="totalPages"></span></div>"""
+    if kind == "quote":
+        footer = footer.replace("font:9px", "font:8pt", 1)
     return head, footer
 
 

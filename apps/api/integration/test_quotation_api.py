@@ -186,7 +186,7 @@ def test_bank_snapshot_requires_permission(draft, key_versions):  # noqa: F811
     with session_factory().begin() as db:
         sku = db.get_one(ProductSKU, UUID(data["lines"][0]["sku_id"]))
         company = sku.company_id
-        grant(db, db.get_one(User, sku.created_by), "quotation.include_bank", "company")
+        bank_role = grant(db, db.get_one(User, sku.created_by), "quotation.include_bank", "company")
         number = protect_number("TEST-0031", company, account)
         db.add(
             CompanyBankAccount(
@@ -213,6 +213,41 @@ def test_bank_snapshot_requires_permission(draft, key_versions):  # noqa: F811
     with session_factory().begin() as db:
         db.get_one(CompanyBankAccount, account).is_active = False
     assert client.get(path, headers=maker).json() == frozen.json()
+
+    from yihe_api.quotations import print_data
+    from yihe_api.quotations.models import DocumentRender, PrintJob
+    from yihe_api.rbac.models import Role
+
+    preview = path.replace("/quotations/", "/documents/quotation/") + "/print-preview"
+    payload = {"revision_id": frozen.json()["version_id"], "version_no": 1}
+
+    def enqueue():
+        response = write(client, maker, "POST", preview, payload, str(uuid4()))
+        assert response.status_code == 202, response.text
+        return UUID(response.json()["resource_id"])
+
+    first = enqueue()
+
+    def synthetic(html, footer):
+        assert "TEST-0031" in html and "TEST-0031" not in footer
+        return b"%PDF-1.7 synthetic\\n%%EOF"
+
+    with session_factory().begin() as db:
+        assert print_data.process(db, synthetic)
+        assert db.get_one(PrintJob, first).status == "ready"
+        rendered = db.scalar(select(DocumentRender).where(DocumentRender.job_id == first))
+        assert "TEST-0031" not in str(rendered.snapshot)
+    second = enqueue()
+    with session_factory().begin() as db:
+        db.get_one(Role, bank_role).is_active = False
+    with session_factory().begin() as db:
+        for _ in range(2):
+            assert print_data.process(db, lambda *_: pytest.fail("rendered after revocation"))
+        assert db.get_one(PrintJob, second).status == "failed"
+        assert db.scalar(select(DocumentRender).where(DocumentRender.job_id == second)) is None
+    target = URL.rsplit("/", 1)[0] + f"/document-renders/{first}/pdf"
+    assert client.get(target, headers=maker).status_code == 403
+    assert write(client, maker, "POST", preview, payload, str(uuid4())).status_code == 403
 
 
 def test_margin_flow(draft):

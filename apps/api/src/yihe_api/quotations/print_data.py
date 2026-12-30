@@ -116,6 +116,43 @@ def projection(db: Session, j: PrintJob, v: Revision) -> dict[str, Any]:
     return d
 
 
+def recheck_bank_access(db: Session, job: PrintJob, revision: Revision) -> None:
+    """Reapply the same API gate to the requester, never a worker service identity."""
+    from yihe_api.audit.models import AuditLog
+    from yihe_api.auth.models import AuthSession, User
+    from yihe_api.auth.router import available, now_utc
+    from yihe_api.rbac.policy import principal_for
+
+    from .print_api import access
+
+    sid = db.execute(
+        select(AuditLog.session_id).where(
+            AuditLog.company_id == job.company_id,
+            AuditLog.entity_type == "print_job",
+            AuditLog.entity_id == job.id,
+            AuditLog.action == "quotation.print_requested",
+            AuditLog.actor_user_id == job.created_by,
+            AuditLog.result == "SUCCESS",
+        )
+    ).scalar_one()
+    if not sid:
+        raise ValueError("Missing print request session")
+    now = now_utc()
+    user = db.get_one(User, job.created_by, populate_existing=True)
+    session = db.get_one(AuthSession, sid, populate_existing=True)
+    if (
+        user.company_id != job.company_id
+        or session.company_id != job.company_id
+        or session.user_id != user.id
+        or session.revoked_at
+        or session.expires_at <= now
+        or (user.mfa_required and not user.mfa_enabled)
+        or not available(db, user, now)
+    ):
+        raise ValueError("Inactive print requester")
+    access(db, principal_for(db, user, session, now), revision.quotation_id, revision.id)
+
+
 def process(db: Session, renderer: Any) -> bool:
     j = db.scalar(
         select(PrintJob)
@@ -157,6 +194,7 @@ def process(db: Session, renderer: Any) -> bool:
                     + base64.b64encode(content).decode()
                 )
             if v.bank_snapshot_id:
+                recheck_bank_access(db, j, v)
                 b = render_bank_account_snapshot(db, v.company_id, v.bank_snapshot_id)
                 bank = " · ".join([b.account_name, b.bank_name, b.bank_branch or "", b.account_no])
             pdf = renderer(*layout(d, logo, bank))
@@ -164,6 +202,8 @@ def process(db: Session, renderer: Any) -> bool:
                 raise ValueError("incomplete PDF")
             if j.kind == "original" and approval(db, v) is not True:
                 raise ValueError("approval expired")
+            if v.bank_snapshot_id:
+                recheck_bank_access(db, j, v)
             db.add(
                 DocumentRender(
                     company_id=j.company_id,
