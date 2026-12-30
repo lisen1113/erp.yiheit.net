@@ -5,23 +5,18 @@ import hashlib
 import json
 import subprocess
 from decimal import Decimal
-from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
 from print_worker import chromium
 from yihe_api.quotations.print_layout import layout, uppercase
 
 
 def brand():
-    image = Image.new("RGB", (440, 90), "white")
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 4, 77, 82), fill="#1b5154")
-    draw.rectangle((54, 4, 77, 27), fill="#b94820")
-    draw.text((100, 8), "DEMO", font_size=66, fill="#1b5154")
-    buf = BytesIO()
-    image.save(buf, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    asset = b"""<svg xmlns="http://www.w3.org/2000/svg" width="440" height="90">
+    <rect width="80" height="80" fill="#194c50"/>
+    <rect x="55" width="25" height="25" fill="#b94820"/>
+    <text x="105" y="68" font-size="74" fill="#194c50">DEMO</text></svg>"""
+    return "data:image/svg+xml;base64," + base64.b64encode(asset).decode()
 
 
 def fixture(lang, inclusive, case):
@@ -125,28 +120,25 @@ def run(tool, *args, pdf):
     return subprocess.check_output([tool, *args, "-", "-"], input=pdf)
 
 
-def visuals(pdf, key, count):
-    # Poppler emits a concatenated PPM stream. Keep only one page in memory at a time.
+def visuals(pdf, key, count, *, save=True):
     hashes = []
     for n in range(1, count + 1):
-        raw = subprocess.check_output(
-            ["pdftoppm", "-f", str(n), "-singlefile", "-r", "150", "-"], input=pdf
-        )
-        image = Image.open(BytesIO(raw))
-        w, h = image.size
+        args = ["pdftoppm", "-f", str(n), "-singlefile", "-gray"]
+        raw = subprocess.check_output([*args, "-r", "150", "-"], input=pdf)
+        magic, size, depth, pixels = raw.split(b"\n", 3)
+        w, h = map(int, size.split())
+        assert magic == b"P5" and depth == b"255" and len(pixels) == w * h
         assert 1230 <= w <= 1250 and 1740 <= h <= 1760, (w, h)
-        bounds = (
-            ImageChops.invert(image.convert("L")).point(lambda x: 255 if x > 35 else 0).getbbox()
-        )
-        assert bounds and min(bounds[0], bounds[1], w - bounds[2], h - bounds[3]) >= 15, (
-            key,
-            n,
-            bounds,
-        )
+        assert min(pixels) < 100
+        for y in range(h):
+            row = pixels[y * w : (y + 1) * w]
+            edge = row if y < 15 or y >= h - 15 else row[:15] + row[-15:]
+            assert min(edge) > 220, (key, n, y)
         hashes.append(hashlib.sha256(raw).hexdigest())
-        if n in (1, count):
-            image.thumbnail((620, 877))
-            image.convert("L").save(f"{key}-{n}-gray.png")
+        if save and n in (1, count):
+            subprocess.run(
+                [*args, "-scale-to", "877", "-png", "-", f"{key}-{n}-gray"], input=pdf, check=True
+            )
     return hashes
 
 
@@ -196,7 +188,23 @@ def verify():
                     totals=data["totals"],
                     raster150=visuals(pdf, key, len(pages)),
                 )
+                repeat = chromium(*layout(data, logo))
+                assert visuals(repeat, key, len(pages), save=False) == evidence[key]["raster150"]
                 print(key, len(pages), evidence[key]["sha256"], flush=True)
+    tail = fixture("zh", True, "single")
+    tail.update(lines=tail["lines"][:2], totals=["0.09", "0.01", "0.10"], code="ROUND-040")
+    for i, row in enumerate(tail["lines"]):
+        row.update(
+            unit_price="0.05",
+            amount_excl_tax=("0.04", "0.05")[i],
+            tax_amount=("0.01", "0.00")[i],
+            amount_incl_tax="0.05",
+        )
+    pdf = chromium(*layout(tail, logo))
+    text = "".join(run("pdftotext", "-layout", pdf=pdf).decode().split())
+    assert "0.040.010.05" in text and "0.050.000.05" in text and "零元壹角" in text
+    Path("sample-a4-rounding.pdf").write_bytes(pdf)
+    print("rounding", hashlib.sha256(pdf).hexdigest())
     # Never persist a complete account in CI artifacts.
     bank = fixture("zh", True, "single")
     private = chromium(*layout(bank, logo, "合成账户 · 测试银行 · TEST-BANK-040"))
