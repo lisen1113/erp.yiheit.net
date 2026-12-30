@@ -51,6 +51,8 @@ def layout(d: dict[str, Any], logo: str = "", bank: str = "") -> tuple[str, str]
     def money(v: str) -> str:
         return format(Decimal(v), ",.2f")
 
+    if d["language"] not in {"zh", "en"} or not d["lines"]:
+        raise ValueError("Missing language or lines")
     banner, footer = frame(d, "quote", logo)
     totals = [t("未税金额", "Net"), t("税额", "Tax"), t("含税金额", "Gross")]
     basis = t("含税", "incl. tax") if d["inclusive"] else t("未税", "excl. tax")
@@ -59,82 +61,98 @@ def layout(d: dict[str, Any], logo: str = "", bank: str = "") -> tuple[str, str]
         t("产品及规格", "Product / Specifications"),
         t("数量", "Qty"),
         t("单位", "Unit"),
-        t("单价", "Price") + " " + basis,
+        t("单价", "Price") + "<br>" + basis,
         t("税率", "VAT"),
         *totals,
     ]
     rows = []
+    keys = ("amount_excl_tax", "tax_amount", "amount_incl_tax")
+    for k, total in zip(keys, d["totals"], strict=True):
+        if sum(Decimal(x[k]) for x in d["lines"]) != Decimal(total):
+            raise ValueError("Frozen quote totals mismatch")
     for line in d["lines"]:
-        spec = str(line["description"])
         sku = e(line["sku_no"]) if d["show_sku"] else ""
-        mpn = "MPN " + e(line["mpn"]) if line["mpn"] else ""
+        mpn = f"<div>MPN {e(line['mpn'])}</div>" if line["mpn"] else ""
         cells = [
             fmt(Decimal(line["quantity"])),
             e(line["unit"]),
             fmt(Decimal(line["unit_price"])),
             fmt(Decimal(line["tax_rate"]) * 100) + "%",
-            *[money(line[k]) for k in ("amount_excl_tax", "tax_amount", "amount_incl_tax")],
+            *[money(line[k]) for k in keys],
         ]
-        for start in range(0, max(1, len(spec)), 180):
-            text = e(spec[start : start + 180])
-            detail = f"<b>{e(line['name'])}</b> {sku}<br>{mpn}<br>" if not start else ""
-            values = "".join(f"<td>{v}</td>" for v in cells) if not start else "<td colspan=7></td>"
-            rows.append(f"<tr><td>{e(line['line_no'])}</td><td>{detail}{text}</td>{values}</tr>")
-    summary = " · ".join(k + " " + money(v) for k, v in zip(totals, d["totals"], strict=True))
-    head = "".join(f"<th>{x}</th>" for x in labels)
-    page = f"""<!doctype html><meta charset=utf-8><style>
-    @page{{size:A4}} body{{font:10pt 'Noto Sans CJK SC',sans-serif;
-color:#303641;
-overflow-wrap:anywhere;
-margin:0}}
-    aside{{position:fixed;
-top:44%;
-left:12%;
-transform:rotate(-35deg);
-color:#aa431c30;
-font-size:44pt}}
-    header{{position:fixed;top:-26mm;width:100%;display:flex;
-justify-content:space-between;
-border-bottom:3px solid #cf5327;
-padding-bottom:10px}}
-    img{{max-width:160px;
-max-height:48px;
-display:block}}strong{{font-size:16pt}}table{{width:100%;
-border-collapse:collapse;
-table-layout:fixed;
-font-size:8pt}}
-    td,th{{padding:4px 2px;
-text-align:right;
-border-bottom:1px solid #bbc4ca;
-vertical-align:top}}
-    th{{background:#235f60;
-color:white}}td:nth-child(2),th:nth-child(2){{text-align:left;
-width:27%}}
-    th:first-child,th:nth-child(4){{width:5%}}tr,section,article{{break-inside:avoid}}section{{padding-top:10px;
-text-align:right}}article{{margin-top:16px;
-height:70px;
-border-top:1px solid #888}}
-    </style>{banner}
-<p>{t("客户", "Customer")} {e(d["customer_name"])}
- · {e(d["contact"])}
-{t("项目", "Project")} {e(d["project"])}
-<br>
-    {t("销售", "Sales")} {e(d["sales"])}
-{t("日期", "Date")} {e(d["date"])}
-{t("有效至", "Valid until")} {e(d["until"])}
- · CNY</p>
+        prices = "".join(f"<td>{v}</td>" for v in cells)
+        rows.append(f"""<tr><td>{e(line["line_no"])}</td>
+<td><b>{e(line["name"])}</b> {sku}{mpn}<div class="spec">{e(line["description"])}</div></td>
+{prices}</tr>""")
 
-<table>
-<thead>
-<tr>{head}</tr></thead>
+    def fields(pairs: list[tuple[str, str]]) -> str:
+        return "".join(
+            f"<div><span>{label}</span> {e(d[key])}</div>" for label, key in pairs if d.get(key)
+        )
+
+    buyer = fields(
+        [
+            (t("客户", "Customer"), "customer_name"),
+            (t("联系人", "Contact"), "contact"),
+            (t("项目", "Project"), "project"),
+        ]
+    )
+    seller = fields(
+        [
+            (t("销售", "Sales"), "sales"),
+            (t("报价日期", "Date"), "date"),
+            (t("有效至", "Valid until"), "until"),
+        ]
+    )
+    terms = fields(
+        [(t("付款", "Payment"), "payment_terms"), (t("交付", "Delivery"), "delivery_terms")]
+    )
+    summary = "".join(
+        f"<div>{label}<br><b>{money(v)}</b></div>"
+        for label, v in zip(totals, d["totals"], strict=True)
+    )
+    account = f"<section>{t('收款信息', 'Remittance')} · CNY<br>{e(bank)}</section>" if bank else ""
+    signatures = "".join(
+        f"<div>{v}</div>"
+        for v in [
+            t("客户确认", "Customer signature"),
+            t("销售", "Sales"),
+            t("审批", "Approval"),
+            t("日期", "Date"),
+        ]
+    )
+    cols = "".join(f'<col style="width:{v}%">' for v in (4, 29, 8, 6, 12, 6, 12, 11, 12))
+    header = "".join(f"<th>{v}</th>" for v in labels)
+    page = f"""<!doctype html><html lang="{d["language"]}"><meta charset=utf-8><style>
+@page{{size:A4 portrait}}
+body{{font:10pt/1.42 'Noto Sans CJK SC',sans-serif;margin:0;color:#202d34;
+overflow-wrap:anywhere;width:187mm}}
+aside{{position:fixed;top:44%;left:15%;transform:rotate(-32deg);color:#aa431c25;font-size:42pt}}
+.info,.summary,article{{display:grid;grid-template-columns:54% 46%;gap:0}}
+.info{{border-top:2px solid #ba4725;background:#f0f5f5;padding:3mm;margin-bottom:4mm}}
+.info>div:first-child{{padding-right:6mm;border-right:1px solid #c5d7d8}}
+.info>div:last-child{{padding-left:6mm}}
+span{{color:#28585a;font-size:9pt;margin-right:2mm}}
+table{{border-collapse:collapse;table-layout:fixed;width:100%;font-size:8.5pt}}
+th,td{{padding:1.45mm .55mm;text-align:right;border-bottom:.2mm solid #bbc4ca}}
+th{{background:#194c50;color:white;font-size:8pt}}
+td{{vertical-align:top}}td:nth-child(2),th:nth-child(2){{text-align:left}}
+td:first-child,th:first-child{{text-align:center}}
+.spec,section{{white-space:pre-wrap}}
+tr,section,article,.summary,.words{{break-inside:avoid}}
+.summary{{grid-template-columns:repeat(3,1fr);text-align:right;padding:2mm;
+border-top:1px solid #194c50;background:#eef4f4}}
+.summary b{{font-size:11pt}}.words{{text-align:right;padding:2mm 0}}
+section{{margin-top:3mm;font-size:9pt}}
+article{{margin-top:6mm;grid-template-columns:34% 23% 23% 20%;font-size:9pt}}
+article div{{border-top:1px solid #687478;margin-right:3mm;height:15mm;padding-top:1mm}}
+</style><body>{banner}
+<main data-cont="{t("续", "cont.")}" data-summary="{t("报价汇总", "Summary")} {e(d["no"])}
+ / V{e(d["version"])}">
+<div class="info"><div>{buyer}</div><div>{seller}<div>CNY · {basis}</div></div></div>
+<table><colgroup>{cols}</colgroup><thead><tr>{header}</tr></thead>
 <tbody>{"".join(rows)}</tbody></table>
-
-<section><b>{summary}</b>
-<br>{t("人民币大写", "RMB in words")} {uppercase(Decimal(d["totals"][2]))}
-
-<p>{t("付款", "Payment")} {e(d["payment_terms"])}
-<br>{t("交付", "Delivery")} {e(d["delivery_terms"])}</p>
-    {e(bank)}
-<article>{t("供方签章", "Supplier signature")}
-{t("客户确认", "Customer signature")}</article></section>"""
+<div class="closing"><div class="summary">{summary}</div>
+<div class="words">{t("人民币大写", "RMB in words")}　{uppercase(Decimal(d["totals"][2]))}</div>
+<section>{terms}</section>{account}<article>{signatures}</article></div></main></body></html>"""
     return page, footer
