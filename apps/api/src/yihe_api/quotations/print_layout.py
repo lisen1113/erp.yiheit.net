@@ -4,6 +4,8 @@ from decimal import Decimal
 from html import escape
 from typing import Any
 
+from .stationery import frame
+
 
 def uppercase(value: Decimal) -> str:
     cents = int(value * 100)
@@ -49,9 +51,7 @@ def layout(d: dict[str, Any], logo: str = "", bank: str = "") -> tuple[str, str]
     def money(v: str) -> str:
         return format(Decimal(v), ",.2f")
 
-    status = e(d["status"])
-    mark = "" if d["status"] == "ORIGINAL" else f"<aside>{status}</aside>"
-    title = t("报价单", "Quotation")
+    banner, footer = frame(d, "quote", logo)
     totals = [t("未税金额", "Net"), t("税额", "Tax"), t("含税金额", "Gross")]
     basis = t("含税", "incl. tax") if d["inclusive"] else t("未税", "excl. tax")
     labels = [
@@ -81,7 +81,6 @@ def layout(d: dict[str, Any], logo: str = "", bank: str = "") -> tuple[str, str]
             values = "".join(f"<td>{v}</td>" for v in cells) if not start else "<td colspan=7></td>"
             rows.append(f"<tr><td>{e(line['line_no'])}</td><td>{detail}{text}</td>{values}</tr>")
     summary = " · ".join(k + " " + money(v) for k, v in zip(totals, d["totals"], strict=True))
-    image = f'<img src="{logo}">' if logo else ""
     head = "".join(f"<th>{x}</th>" for x in labels)
     page = f"""<!doctype html><meta charset=utf-8><style>
     @page{{size:A4}} body{{font:10pt 'Noto Sans CJK SC',sans-serif;
@@ -94,7 +93,7 @@ left:12%;
 transform:rotate(-35deg);
 color:#aa431c30;
 font-size:44pt}}
-    header{{display:flex;
+    header{{position:fixed;top:-26mm;width:100%;display:flex;
 justify-content:space-between;
 border-bottom:3px solid #cf5327;
 padding-bottom:10px}}
@@ -115,16 +114,7 @@ width:27%}}
 text-align:right}}article{{margin-top:16px;
 height:70px;
 border-top:1px solid #888}}
-    </style>{mark}<header>
-<div>{image}{e(d["company_name"])}
-<br>{e(d["company_name_en"])}
-<br>{t("税号", "Tax ID")} {e(d.get("tax_no"))}</div>
-
-<div>
-<strong>{title}</strong>
- · {status}
-<br>{e(d["no"])} / V{d["version"]}</div></header>
-
+    </style>{banner}
 <p>{t("客户", "Customer")} {e(d["customer_name"])}
  · {e(d["contact"])}
 {t("项目", "Project")} {e(d["project"])}
@@ -147,16 +137,4 @@ border-top:1px solid #888}}
     {e(bank)}
 <article>{t("供方签章", "Supplier signature")}
 {t("客户确认", "Customer signature")}</article></section>"""
-    footer = f"""
-<div style="font:9px 'Noto Sans CJK SC';
-width:100%;
-text-align:center">{e(d["address"])}
- · {e(d["telephone"])}
- · {e(d["website"])}
-<br>{e(d["time"])}
- · T{d["edition"]} / V{d["version"]}
- · {e(d["code"])}
- · {t("页", "Page")}
-<span class="pageNumber"></span>/
-<span class="totalPages"></span></div>"""
     return page, footer
