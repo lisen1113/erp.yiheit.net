@@ -30,7 +30,7 @@ from yihe_api.rbac.policy import scope_filters
 from yihe_api.rbac.router import Current
 
 from .amounts import calculate
-from .models import Line, Quotation, Revision, SalesOrder
+from .models import Contract, Line, Quotation, Revision, SalesOrder
 from .print_data import freeze
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
@@ -401,7 +401,7 @@ def revise_quote(
     return save(db, principal, request, data, id)
 
 
-def amounts_dict(row: Line | Revision | SalesOrder) -> dict[str, str]:
+def amounts_dict(row: Line | Revision | SalesOrder | Contract) -> dict[str, str]:
     return {k: str(getattr(row, k)) for k in ("amount_excl_tax", "tax_amount", "amount_incl_tax")}
 
 

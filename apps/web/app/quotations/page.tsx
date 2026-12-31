@@ -1,4 +1,5 @@
 "use client";
+import {ContractPanel} from "./contract-panel";
 import { Alert, Button, Card, Form, Input, Select, Space, Table, Typography } from "antd";
 import { useRef, useState } from "react";
 import type { components } from "@yihe/contracts";
@@ -115,6 +116,7 @@ export default function Quotations(){
  </Space></Card>
  {order&&<OrderPanel id={order} key={order} headers={headers} run={run} busy={busy}/>}
  <ApprovalPanel key={saved?.version_id??"new"} saved={saved} headers={headers} run={run} values={()=>form.validateFields()} bind={id=>form.setFieldValue("low_request_id",id)} busy={busy}/>
+ {saved&&<ContractPanel key={"contract"+saved.version_id} quote={saved} headers={headers} run={run} busy={busy} contacts={contacts}/>}
  {saved&&<PrintPanel key={saved.version_id} saved={saved} headers={headers} run={run}/>}
  {saved&&<Card title={saved.quote_no+" · v"+saved.version_no+" · "+saved.quote_date}>
  <Table rowKey="key" pagination={false} dataSource={saved.lines.map((x,i)=>({...x,key:i}))} columns={["sku_no","description","quantity","unit_price","tax_rate","amount_excl_tax","tax_amount","amount_incl_tax","adjustment"].map((k,i)=>({dataIndex:k,title:["SKU","描述","数量","单价","税率","未税","税额","含税","尾差"][i]}))}/>

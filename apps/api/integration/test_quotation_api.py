@@ -1297,6 +1297,102 @@ def test_joint_approval(draft, monkeypatch):
         )
 
 
+def exercise_contracts(client, maker, path, rid, other):
+    from sqlalchemy.exc import DBAPIError
+    from yihe_api.quotations.models import Quotation
+
+    base = "/api/v1/sales-contracts"
+    url = path + "/contract-drafts"
+    data = dict(
+        quotation_version_id=rid,
+        version_no=1,
+        language="zh",
+        template_code="SALES.CONTRACT.CUSTOMER.A4",
+    )
+    assert write(client, maker, "POST", url, data).status_code == 403
+    with session_factory().begin() as db:
+        q = db.get_one(Quotation, UUID(path.split("/")[-1]))
+        for code in ("contract.generate", "contract.view", "contract.edit_business_fields"):
+            grant(db, db.get_one(User, q.created_by), code, "company")
+    assert (
+        write(
+            client, maker, "POST", url, {**data, "quotation_version_id": str(uuid4())}
+        ).status_code
+        == 409
+    )
+    key = str(uuid4())
+    first = write(client, maker, "POST", url, data, key)
+    assert first.status_code == 201, first.text
+    assert write(client, maker, "POST", url, data, key).headers["Idempotency-Replayed"] == "true"
+    assert write(client, maker, "POST", url, {**data, "language": "en"}, key).status_code == 409
+    assert write(client, maker, "POST", url, data).status_code == 409
+    second = write(
+        client,
+        maker,
+        "POST",
+        url,
+        {**data, "additional_reason": "alternate", "language": "bilingual"},
+    )
+    assert second.status_code == 201, second.text
+    assert len(client.get(base, headers=maker).json()) == 2
+    detail = base + "/" + first.json()["resource_id"]
+    assert client.get(detail, headers=other).status_code in (403, 404)
+    old = client.get(detail, headers=maker).json()
+    assert old["quotation_version_id"] == rid and len(old["lines"]) == 2
+    assert old["amount_incl_tax"] == client.get(path, headers=maker).json()["amount_incl_tax"]
+    assert (
+        "language_precedence"
+        in client.get(base + "/" + second.json()["resource_id"], headers=maker).json()["snapshot"][
+            "missing"
+        ]
+    )
+    edit = dict(version_no=1, delivery_address="Synthetic", reason="synthetic")
+    assert write(client, maker, "PUT", detail, {**edit, "status": "signed"}).status_code in (
+        400,
+        422,
+    )
+    assert (
+        write(client, maker, "PUT", detail, {**edit, "contact_id": str(uuid4())}).status_code == 409
+    )
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(
+            pool.map(
+                lambda _: write(client, maker, "POST", detail + "/versions", edit).status_code,
+                range(2),
+            )
+        ) == [200, 409]
+    assert client.get(detail, headers=maker).json()["snapshot"]["delivery_address"] == "Synthetic"
+    hist = client.get(detail + "?version_no=1", headers=maker).json()
+    for k in ("lines", "parties", "snapshot", "created_at"):
+        assert old[k] == hist[k]
+    for stmt in (
+        "UPDATE sales_contract_version SET reason='changed'",
+        "DELETE FROM contract_party_snapshot",
+        "UPDATE sales_contract_line SET quantity=1",
+    ):
+        with pytest.raises(DBAPIError), session_factory().begin() as db:
+            db.execute(text(stmt))
+    # Synthetic current formal contracts only in a rollback-only transaction.
+    with session_factory() as db:
+        insert = text("""INSERT INTO sales_contract
+        (company_id,contract_no,quotation_id,quotation_version_id,customer_id,language,
+        contract_type,status,is_current,currency_code,created_by,updated_by,
+        amount_excl_tax,tax_amount,amount_incl_tax)
+        SELECT company_id,:number,quotation_id,quotation_version_id,customer_id,language,
+        'main','signed',true,currency_code,created_by,updated_by,
+        amount_excl_tax,tax_amount,amount_incl_tax FROM sales_contract WHERE id=:id RETURNING id""")
+        signed = db.scalar(insert, dict(number="TEST-A", id=UUID(first.json()["resource_id"])))
+        with pytest.raises(IntegrityError), db.begin_nested():
+            db.execute(insert, dict(number="TEST-B", id=UUID(second.json()["resource_id"])))
+        with pytest.raises(DBAPIError), db.begin_nested():
+            db.execute(
+                text("UPDATE sales_contract SET status='void',is_current=false WHERE id=:id"),
+                dict(id=signed),
+            )
+        db.rollback()
+    return detail, data
+
+
 def test_joint_pdf_conversion_boundary(draft, monkeypatch):
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
@@ -1372,7 +1468,19 @@ def test_joint_pdf_conversion_boundary(draft, monkeypatch):
         assert str(v.id) == rid and str(job_id) == request.json()["resource_id"] and len(sha) == 64
         return uuid4(), uuid4()
 
+    detail, contract_input = exercise_contracts(client, maker, path, rid, other)
     monkeypatch.setattr(conversion, "locked_delivery", delivered)
     res = write(client, maker, "POST", target, data)
     assert res.status_code == 201, res.text
+    assert client.get(detail, headers=maker).json()["source_stale"]
+    assert (
+        write(
+            client,
+            maker,
+            "POST",
+            path + "/contract-drafts",
+            {**contract_input, "additional_reason": "late"},
+        ).status_code
+        == 409
+    )
     assert write(client, maker, "POST", target, data).status_code == 409
