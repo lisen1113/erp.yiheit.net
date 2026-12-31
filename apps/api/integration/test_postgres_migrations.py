@@ -125,6 +125,7 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == sorted(
             [*PRICE_TABLES, "department", "department_grant", "customer_contact"]
         )
@@ -146,11 +147,13 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == PRICE_TABLES
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == MERGE_TABLES
         alembic("upgrade", "head")
         alembic("check")
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -319,7 +322,7 @@ def migrated_engine():
 def test_upgrade_downgrade_and_reupgrade(migrated_engine) -> None:
     with migrated_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0033_quotation_approval"
+            "0034_print_catalog"
         )
 
 
