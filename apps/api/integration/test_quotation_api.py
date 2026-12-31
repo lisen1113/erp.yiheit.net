@@ -1415,14 +1415,16 @@ def exercise_contracts(client, maker, path, rid, other):
     for k in ("lines", "parties", "snapshot", "created_at"):
         assert old[k] == hist[k]
     for stmt in (
-        "UPDATE sales_contract_version SET reason='changed'",
-        "DELETE FROM contract_party_snapshot",
-        "UPDATE sales_contract_line SET quantity=1",
+        "UPDATE sales_contract_version SET reason='changed' WHERE contract_id=:id",
+        "DELETE FROM contract_party_snapshot WHERE contract_version_id IN "
+        "(SELECT id FROM sales_contract_version WHERE contract_id=:id)",
+        "UPDATE sales_contract_line SET quantity=1 WHERE contract_version_id IN "
+        "(SELECT id FROM sales_contract_version WHERE contract_id=:id)",
     ):
         with pytest.raises(DBAPIError), session_factory().begin() as db:
-            db.execute(text(stmt))
+            db.execute(text(stmt), dict(id=UUID(first.json()["resource_id"])))
     # Synthetic current formal contracts only in a rollback-only transaction.
-    with session_factory() as db:
+    with session_factory()() as db:
         insert = text("""INSERT INTO sales_contract
         (company_id,contract_no,quotation_id,quotation_version_id,customer_id,language,
         contract_type,status,is_current,currency_code,created_by,updated_by,
