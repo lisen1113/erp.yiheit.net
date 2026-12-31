@@ -1297,6 +1297,55 @@ def test_joint_approval(draft, monkeypatch):
         )
 
 
+def test_contract_missing_approval_and_revision(draft, monkeypatch):
+    from types import SimpleNamespace
+
+    from yihe_api.pricing.policy import business_date
+    from yihe_api.quotations import joint
+    from yihe_api.quotations.models import Quotation
+
+    client, maker, _, payload = draft
+    payload["valid_until"] = str(business_date())
+    qid = write(client, maker, "POST", URL, payload).json()["resource_id"]
+    path = URL + "/" + qid
+    source = client.get(path, headers=maker).json()
+    url = path + "/contract-drafts"
+    with session_factory().begin() as db:
+        q = db.get_one(Quotation, UUID(qid))
+        for code in ("contract.view", "contract.generate", "contract.edit_business_fields"):
+            grant(db, db.get_one(User, q.created_by), code, "company")
+    body = dict(
+        version_no=1,
+        quotation_version_id=source["version_id"],
+        template_code="SALES.CONTRACT.CUSTOMER.A4",
+        language="zh",
+        confirm_party_details=True,
+    )
+    assert write(client, maker, "POST", url, body).status_code == 409
+    with session_factory().begin() as db:
+        assert db.scalar(select(AuditLog.id).where(AuditLog.action == "contract.rejected"))
+    proof = SimpleNamespace(id=uuid4())
+    monkeypatch.setattr(joint, "current", lambda *_: proof)
+    res = write(client, maker, "POST", url, body)
+    assert res.status_code == 201, res.text
+    detail = "/api/v1/sales-contracts/" + res.json()["resource_id"]
+    frozen = client.get(detail, headers=maker).json()
+    assert frozen["parties"]["buyer"]["confirmed_by"]
+    assert (
+        write(client, maker, "POST", path + "/versions", {**payload, "version_no": 1}).status_code
+        == 200
+    )
+    assert (
+        write(
+            client, maker, "PUT", detail, dict(version_no=1, reason="stale", delivery_address="new")
+        ).status_code
+        == 409
+    )
+    saved = client.get(detail, headers=maker).json()
+    assert saved["source_stale"] and saved["snapshot"] == frozen["snapshot"]
+    assert saved["lines"] == frozen["lines"] and saved["parties"] == frozen["parties"]
+
+
 def exercise_contracts(client, maker, path, rid, other):
     from sqlalchemy.exc import DBAPIError
     from yihe_api.quotations.models import Quotation

@@ -22662,6 +22662,12 @@ export interface operations {
                 limit?: number;
                 customer_id?: string | null;
                 quotation_id?: string | null;
+                salesperson_id?: string | null;
+                status?: string | null;
+                created_from?: string | null;
+                created_to?: string | null;
+                min_amount?: string | null;
+                max_amount?: string | null;
             };
             header?: never;
             path?: never;

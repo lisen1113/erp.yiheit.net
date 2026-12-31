@@ -504,8 +504,18 @@ class PartySnapshot(PrintRecord, Base):
 class ContractRelation(PrintRecord, Base):
     __tablename__ = "contract_relation"
     __table_args__ = (
-        reference("source_contract_id", "sales_contract"),
-        reference("target_contract_id", "sales_contract"),
+        ForeignKeyConstraint(
+            ["company_id", "source_contract_id"],
+            ["sales_contract.company_id", "sales_contract.id"],
+            name="fk_contract_relation_source",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "target_contract_id"],
+            ["sales_contract.company_id", "sales_contract.id"],
+            name="fk_contract_relation_target",
+            ondelete="RESTRICT",
+        ),
         UniqueConstraint("company_id", "target_contract_id"),
         CheckConstraint(
             "source_contract_id<>target_contract_id AND length(trim(reason))>0", name="edge"

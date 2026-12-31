@@ -1,6 +1,8 @@
 """T041. Only saved drafts can be created. No signing or rendering endpoint."""
 
+import re
 from datetime import date
+from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
@@ -11,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
+from yihe_api.bank_accounts.models import BankAccountSnapshot, CompanyBankAccount
 from yihe_api.db.models import Company
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Success
@@ -323,6 +326,30 @@ def save(
                 missing.append("language_precedence")
         if not v.bank_snapshot_id:
             missing.append("receipt_account")
+        else:
+            linked = tx.scalar(
+                select(CompanyBankAccount.id)
+                .join(
+                    BankAccountSnapshot,
+                    BankAccountSnapshot.source_bank_account_id == CompanyBankAccount.id,
+                )
+                .where(
+                    BankAccountSnapshot.company_id == company,
+                    BankAccountSnapshot.id == v.bank_snapshot_id,
+                    CompanyBankAccount.company_id == company,
+                    CompanyBankAccount.is_active,
+                    CompanyBankAccount.version_no == BankAccountSnapshot.source_version_no,
+                )
+            )
+            if not linked:
+                missing.append("receipt_account_revalidation")
+        if not info.get("payment_terms"):
+            missing.append("payment_terms")
+        if not info.get("delivery_terms"):
+            missing.append("delivery_terms")
+        if c.language == "bilingual" or c.language != v.header["language"]:
+            missing.append("approved_translation")
+        missing.extend(v.header.get("print_missing", []))
         for item in ("tax_no", "address", "contact"):
             if not parties["buyer"].get(item):
                 missing.append("buyer." + item)
@@ -445,9 +472,31 @@ def contracts(
     limit: int = 30,
     customer_id: UUID | None = None,
     quotation_id: UUID | None = None,
+    salesperson_id: UUID | None = None,
+    status: str | None = None,
+    created_from: date | None = None,
+    created_to: date | None = None,
+    min_amount: str | None = None,
+    max_amount: str | None = None,
 ) -> list[dict[str, Any]]:
     response.headers["Cache-Control"] = "private, no-store"
     stmt = visible(principal)
+    if salesperson_id:
+        stmt = stmt.where(Quotation.salesperson_id == salesperson_id)
+    if status:
+        stmt = stmt.where(Contract.status == status)
+    local = func.date(func.timezone("Asia/Shanghai", Contract.created_at))
+    if created_from:
+        stmt = stmt.where(local >= created_from)
+    if created_to:
+        stmt = stmt.where(local <= created_to)
+    for amount in [min_amount, max_amount]:
+        if amount is not None and not re.fullmatch(r"[0-9]{1,16}(?:\.[0-9]{1,2})?", amount):
+            raise ApiError(ErrorCode.VALIDATION_ERROR)
+    if min_amount:
+        stmt = stmt.where(Contract.amount_incl_tax >= Decimal(min_amount))
+    if max_amount:
+        stmt = stmt.where(Contract.amount_incl_tax <= Decimal(max_amount))
     if customer_id:
         stmt = stmt.where(Contract.customer_id == customer_id)
     if quotation_id:
