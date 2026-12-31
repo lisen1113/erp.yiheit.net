@@ -22,6 +22,7 @@ from yihe_api.products.router import execute
 from yihe_api.rbac.router import Current
 from yihe_api.tracing import current_trace_id
 
+from .catalog import CATALOG, QUOTE, Entry
 from .models import DocumentRender, PrintJob, PrintTemplate, Revision
 from .print_data import approval, missing
 from .router import authorized
@@ -34,6 +35,7 @@ class Publish(BaseModel):
     language: Literal["zh", "en"]
     version_no: int = Field(ge=0)
     show_sku: bool = False
+    is_active: bool = True
 
 
 @router.post("/quotation-templates/publish")
@@ -49,7 +51,9 @@ def publish(
         latest = (
             tx.scalar(
                 select(func.max(PrintTemplate.edition)).where(
-                    PrintTemplate.company_id == company, PrintTemplate.language == data.language
+                    PrintTemplate.template_code == QUOTE,
+                    PrintTemplate.company_id == company,
+                    PrintTemplate.language == data.language,
                 )
             )
             or 0
@@ -87,6 +91,8 @@ def publish(
             edition=latest + 1,
             show_sku=data.show_sku,
             published=True,
+            is_active=data.is_active,
+            template_code=QUOTE,
             logo=logo,
             created_by=actor.user_id,
             updated_by=actor.user_id,
@@ -99,7 +105,9 @@ def publish(
             request=request,
             company_id=company,
             category=Category.BUSINESS,
-            action="quotation.template_published",
+            action="quotation.template_published"
+            if data.is_active
+            else "quotation.template_disabled",
             entity_type="print_template",
             entity_id=row.id,
         )
@@ -116,12 +124,44 @@ def publish(
     )
 
 
+class Registration(BaseModel):
+    template_code: str
+    edition: int
+    language: str
+    is_active: bool
+    created_at: datetime
+    created_by: UUID
+    id: UUID
+    resource_version: str
+    field_policy: str
+
+
+class Registry(BaseModel):
+    entries: list[Entry]
+    history: list[Registration]
+
+
+@router.get("/print-catalog")
+def catalog(db: DB, principal: Current) -> Registry:
+    principal.require("template.manage", company=True)
+    rows = db.scalars(
+        select(PrintTemplate)
+        .where(PrintTemplate.company_id == principal.user.company_id, PrintTemplate.published)
+        .order_by(PrintTemplate.created_at.desc(), PrintTemplate.edition.desc())
+    )
+    return Registry(
+        entries=list(CATALOG.values()),
+        history=[Registration.model_validate(t, from_attributes=True) for t in rows],
+    )
+
+
 @router.get("/quotation-templates")
 def templates(db: DB, principal: Current) -> list[dict[str, Any]]:
     principal.require("template.manage", company=True)
     return [
         dict(
             id=t.id,
+            is_active=t.is_active,
             language=t.language,
             edition=t.edition,
             show_sku=t.show_sku,
@@ -129,7 +169,10 @@ def templates(db: DB, principal: Current) -> list[dict[str, Any]]:
         )
         for t in db.scalars(
             select(PrintTemplate)
-            .where(PrintTemplate.company_id == principal.user.company_id)
+            .where(
+                PrintTemplate.company_id == principal.user.company_id,
+                PrintTemplate.template_code == QUOTE,
+            )
             .order_by(PrintTemplate.edition.desc())
         )
     ]

@@ -1086,6 +1086,69 @@ def test_template_freeze(draft):
         )
 
 
+def test_catalog_boundary(draft):
+    from yihe_api.quotations.models import PrintTemplate
+
+    client, maker, _, payload = draft
+    prefix = "/api/v1/"
+    endpoint = prefix + "quotation-templates/publish"
+    assert client.get(prefix + "print-catalog", headers=maker).status_code == 403
+    with session_factory().begin() as db:
+        sku = db.get_one(ProductSKU, UUID(str(payload["lines"][0]["sku_id"])))
+        grant(db, db.get_one(User, sku.created_by), "template.manage", "company")
+        db.add(
+            PrintTemplate(
+                company_id=sku.company_id,
+                language="zh",
+                edition=90,
+                show_sku=True,
+                published=True,
+                logo={},
+                created_by=sku.created_by,
+                updated_by=sku.created_by,
+                document_type="SALES.ORDER",
+                template_code="SALES.ORDER.CUSTOMER.A4",
+            )
+        )
+    assert client.get(prefix + "quotation-templates", headers=maker).json() == []
+    body = {"version_no": 0, "language": "zh"}
+    bad = write(
+        client,
+        maker,
+        "POST",
+        endpoint,
+        {**body, "template_code": "SALES.ORDER.CUSTOMER.A4"},
+        str(uuid4()),
+    )
+    assert bad.status_code in (400, 422)
+
+    assert (
+        client.post(
+            "/api/v1/documents/order/" + str(uuid4()) + "/render", headers=maker, json={}
+        ).status_code
+        == 404
+    )
+
+    def publish(key):
+        return write(client, maker, "POST", endpoint, body, key)
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(publish, [str(uuid4()), str(uuid4())]))
+    assert sorted(x.status_code for x in results) == [200, 409]
+    key = str(uuid4())
+    for _ in range(2):
+        result = write(
+            client, maker, "POST", endpoint, {**body, "version_no": 1, "is_active": False}, key
+        )
+        assert result.status_code == 200, result.text
+    records = client.get(prefix + "print-catalog", headers=maker).json()
+    assert len(records["history"]) == 3
+    assert len([x for x in records["entries"] if x["state"] == "LIVE"]) == 1
+    saved = write(client, maker, "POST", URL, payload, str(uuid4()))
+    path = URL + "/" + saved.json()["resource_id"]
+    assert client.get(path, headers=maker).json()["header"]["edition"] == 0
+
+
 def test_low_preapproval_binding(draft):
     from yihe_api.pricing.models import ProductOwnerAssignment
     from yihe_api.pricing.policy import business_date

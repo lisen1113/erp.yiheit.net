@@ -370,11 +370,13 @@ function ReservationPanel({path,headers,busy,run,reload}:MarginProps & {path:str
 }
 
 type PrintRow={id:string;kind:string;code:string;status:string;version_no:number;sha256?:string;missing:string[];invalidated:boolean};
-type Edition={language:string;edition:number;logo_ready:boolean};
+type Edition={is_active:boolean;language:string;edition:number;logo_ready:boolean};
 function PrintPanel({saved,headers,run}:{saved:Result;headers:()=>HeadersInit;run:(fn:()=>Promise<void>)=>Promise<void>}){
  const [rows,setRows]=useState<PrintRow[]>([]);
  const [reason,setReason]=useState("");
  const [lang,setLang]=useState("zh");
+ const [catalog,setCatalog]=useState<components["schemas"]["Registry"]>();
+ const [domain,setDomain]=useState("全部");
  const [templates,setTemplates]=useState<Edition[]>();
  const [sku,setSku]=useState(false);
  const prefix=`/api/v1/documents/quotation/${saved.id}` as const;
@@ -412,8 +414,21 @@ function PrintPanel({saved,headers,run}:{saved:Result;headers:()=>HeadersInit;ru
  {r.kind==="original"&&<><Button onClick={()=>request(false,r.id)}>生成状态副本</Button>
  <Button danger disabled={!reason.trim()||r.invalidated} onClick={()=>submit(`/api/v1/document-renders/${r.id}/invalidate`,{version_no:r.version_no,reason})}>失效原件</Button></>}</Space>}</Card>)}
  <Button onClick={()=>void run(list)}>管理模板</Button>
+ <Button onClick={()=>void run(async()=>setCatalog((await apiRequest<components["schemas"]["Registry"]>("/api/v1/print-catalog",{headers:headers()})).data))}>打印目录与版本记录</Button>
+ {catalog&&<Card title="全单据打印目录">
+ <p>仅报价已接入，仍需通过审批和权限校验。预留权限不授予打印能力。</p>
+ <Select style={{width:190}} value={domain} onChange={setDomain} options={["全部",...new Set(catalog.entries.flatMap(e=>e.domains))].map(value=>({value,label:value}))}/>
+ <Table size="small" rowKey="template_code" dataSource={catalog.entries.filter(e=>domain==="全部"||e.domains.includes(domain))}
+ columns={[{title:"单据",dataIndex:"name"},{title:"模板编码",dataIndex:"template_code"},{title:"纸型",dataIndex:"paper_size"},{title:"接入状态",render:(_,e)=>e.state==="LIVE"?"已接入":e.state==="SAMPLE"?"仅合成样张":"仅登记"}]}
+ expandable={{expandedRowRender:e=><div>
+ <p>{e.domains.join(" / ")} · {e.device} · {e.orientation} · {e.languages.join(" / ")}</p>
+ <p>必填 {e.required.join("、")}　默认脱敏 {e.masked.join("、")}　禁止 {e.forbidden.join("、")}</p>
+ <p>{Object.entries(e.permissions).map(([action,right])=>action+" → "+right).join(" · ")}</p>
+ {catalog.history.filter(v=>v.template_code===e.template_code).map(v=><p key={v.id}>{v.language} v{v.edition} · {v.is_active?"发布":"停用"} · {v.created_at} · {v.created_by} · {v.resource_version} / {v.field_policy}</p>)}
+ </div>}}/></Card>}
  {templates&&<Space wrap><Select value={lang} options={[{label:"中文",value:"zh"},{label:"English",value:"en"}]} onChange={setLang}/>
- 当前版本 {edition?.edition??0} · {edition?.logo_ready?"已有标志":"待核准标志"}
+ {edition?.is_active&&<Button danger onClick={()=>submit("/api/v1/quotation-templates/publish",{language:lang,version_no:edition.edition,is_active:false})}>停用后续选版</Button>}
+ 当前版本 {edition?.edition??0} {edition&&!edition.is_active?"已停用":""} · {edition?.logo_ready?"已有标志":"待核准标志"}
  <label><input type="checkbox" checked={sku} onChange={e=>setSku(e.target.checked)}/>显示内部编码</label>
  <Button onClick={()=>submit("/api/v1/quotation-templates/publish",{language:lang,show_sku:sku,version_no:edition?.edition??0})}>发布新版（仅影响后续保存）</Button></Space>}
  </Card>

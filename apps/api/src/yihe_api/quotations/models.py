@@ -331,11 +331,25 @@ class PrintRecord(IdentityMixin, CompanyScopeMixin, AuditMixin):
 class PrintTemplate(PrintRecord, Base):
     __tablename__ = "print_template"
     __table_args__ = (
-        UniqueConstraint("company_id", "language", "edition"),
+        UniqueConstraint(
+            "company_id", "template_code", "language", "edition", name="uq_template_edition"
+        ),
+        CheckConstraint(
+            "split_part(template_code,'.',1)||'.'||split_part(template_code,'.',2)=document_type",
+            name="identity",
+        ),
         CheckConstraint("language in ('zh','en') AND edition>0", name="layout"),
     )
     language: Mapped[str]
     edition: Mapped[int]
+    is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    template_code: Mapped[str] = mapped_column(server_default="SALES.QUOTATION.CUSTOMER.A4")
+    document_type: Mapped[str] = mapped_column(server_default="SALES.QUOTATION")
+    resource_version: Mapped[str] = mapped_column(server_default="quote.v1")
+    field_policy: Mapped[str] = mapped_column(server_default="customer.v1")
+    paper_size: Mapped[str] = mapped_column(server_default="A4")
+    orientation: Mapped[str] = mapped_column(server_default="portrait")
+
     show_sku: Mapped[bool]
     published: Mapped[bool]
     logo: Mapped[dict[str, Any]] = mapped_column(JSONB)

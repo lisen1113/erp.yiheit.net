@@ -11,6 +11,7 @@ from yihe_api.auth.models import Employee
 from yihe_api.bank_accounts.snapshots import render_bank_account_snapshot
 from yihe_api.files.models import FileAsset
 
+from .catalog import QUOTE
 from .models import DocumentRender, Line, PrintJob, PrintTemplate, Quotation, Revision
 from .print_layout import layout
 
@@ -25,6 +26,7 @@ def freeze(db: Session, company: UUID, employee: UUID, language: str) -> dict[st
     tpl = db.scalar(
         select(PrintTemplate)
         .where(
+            PrintTemplate.template_code == QUOTE,
             PrintTemplate.company_id == company,
             PrintTemplate.language == language,
             PrintTemplate.published,
@@ -32,6 +34,14 @@ def freeze(db: Session, company: UUID, employee: UUID, language: str) -> dict[st
         .order_by(PrintTemplate.edition.desc())
         .limit(1)
     )
+    if tpl and (
+        not tpl.is_active
+        or tpl.resource_version != "quote.v1"
+        or tpl.field_policy != "customer.v1"
+        or tpl.paper_size != "A4"
+        or tpl.orientation != "portrait"
+    ):
+        tpl = None
     return {
         "sales": db.get_one(Employee, employee).name,
         "edition": tpl.edition if tpl else 0,
