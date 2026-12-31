@@ -5,6 +5,11 @@ from yihe_api.quotations.stationery import TITLES
 def test_coverage():
     entries = list(CATALOG.values())
     assert len(DOMAINS) == 8
+    assert len(entries) == 69 and len({e.document_type for e in entries}) == 67
+    assert CATALOG[QUOTE].permissions["logs"] == "quotation.render"
+    assert CATALOG[QUOTE].permissions["bank_full"] == "quotation.include_bank"
+    assert CATALOG[QUOTE].permissions["customer_scope"] == "customer.view"
+    assert len({(e.document_type, e.paper_size, e.orientation) for e in entries}) == 69
     assert {e.resource for e in entries if e.resource} == set(TITLES)
     assert [e.template_code for e in entries if e.state == "LIVE"] == [QUOTE]
     assert len([e for e in entries if e.name.endswith("对账报告")]) == 6

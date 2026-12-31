@@ -1122,6 +1122,13 @@ def test_catalog_boundary(draft):
     )
     assert bad.status_code in (400, 422)
 
+    assert (
+        client.post(
+            "/api/v1/documents/order/" + str(uuid4()) + "/render", headers=maker, json={}
+        ).status_code
+        == 404
+    )
+
     def publish(key):
         return write(client, maker, "POST", endpoint, body, key)
 

@@ -88,6 +88,17 @@ SPECIAL = {
     "SALES.NOTICE": "客户 收款金额 期限",
     "SALES.STATEMENT": "客户 期间 往来明细 余额",
     "SALES.DELIVERY": "客户 商品明细 数量 签收",
+    "STOCK.TRANSFER": "调出仓库 调入仓库 SKU 数量",
+    "STOCK.COUNT": "仓库 SKU 实盘数量",
+    "STOCK.DIFFERENCE": "仓库 SKU 账面数量 实盘数量 差异数量",
+    "FINANCE.AR": "客户 来源 期间 应收金额 已核销 余额",
+    "FINANCE.AP": "供应商 来源 期间 应付金额 已核销 余额",
+    "FINANCE.OFFSET": "往来单位 来源 核销对象 核销金额",
+    "INVOICE.UNISSUED": "客户 来源 待开票金额",
+    "INVOICE.UNRECEIVED": "供应商 来源 待收票金额",
+    "MASTER.SKU": "SKU 商品名称 原厂料号 单位",
+    "AUDIT.IMPORT": "批次 原始行号 错误字段 错误码 原因",
+    "AUDIT.EXPORT": "任务编号 操作人 范围 结果 时间",
     "STOCK.ADJUST": "仓库 SKU 数量 调整方向",
     "STOCK.SERIAL": "仓库 SKU SN文本",
     "MASTER.LABEL": "SKU SN文本",
@@ -130,8 +141,14 @@ def register(domain: str, audience: str, doc: str, name: str, paper: str) -> Ent
         for action in ["preview", "generate", "download", "print", "reprint"]
     }
     rights.update(
-        manage="template.manage", logs="template.manage" if live else f"reserved:{doc}.logs"
+        manage="template.manage", logs="quotation.render" if live else f"reserved:{doc}.logs"
     )
+    if live:
+        rights.update(
+            quotation_scope="quotation.create",
+            customer_scope="customer.view",
+            invalidated_download="template.manage",
+        )
     if domain == "PURCHASE":
         rights["price"] = "reserved:purchase.price"
     if domain == "REBATE":
@@ -145,7 +162,7 @@ def register(domain: str, audience: str, doc: str, name: str, paper: str) -> Ent
         name=name,
         document_type=doc,
         template_code=code,
-        paper_size=paper,
+        paper_size="A4" if paper == "A4_WIDE" else paper,
         orientation="landscape" if dot or paper == "A4_WIDE" else "portrait",
         device="Epson LQ-630KⅡ 二等分三联连续纸"
         if dot
