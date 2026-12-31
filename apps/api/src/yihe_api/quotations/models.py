@@ -412,3 +412,121 @@ class ApprovalEvent(IdentityMixin, CompanyScopeMixin, AuditMixin, Base):
     reason: Mapped[str]
     trace_id: Mapped[str]
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class Contract(PrintRecord, Totals, Base):
+    __tablename__ = "sales_contract"
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint("company_id", "contract_no"),
+        reference("quotation_id", "quotation"),
+        reference("quotation_version_id", "quotation_version"),
+        reference("customer_id", "customer_profile"),
+        Index(
+            "uq_current_main_contract",
+            "company_id",
+            "quotation_id",
+            unique=True,
+            postgresql_where=text("is_current AND contract_type='main'"),
+        ),
+        CheckConstraint("currency_code='CNY'", name="cny"),
+        CheckConstraint("language in ('zh','en','bilingual')", name="language"),
+        CheckConstraint("contract_type in ('main','supplement','termination')", name="kind"),
+        CheckConstraint(
+            """(status='draft' AND NOT is_current) OR
+        (status IN ('issued','partially_signed','signed','effective') AND is_current)
+        OR (status IN ('void','terminated','superseded') AND NOT is_current)""",
+            name="state",
+        ),
+        balance(),
+    )
+    contract_no: Mapped[str]
+    quotation_id: Mapped[UUID]
+    quotation_version_id: Mapped[UUID]
+    customer_id: Mapped[UUID]
+    language: Mapped[str]
+    contract_type: Mapped[str]
+    status: Mapped[str]
+    is_current: Mapped[bool]
+    currency_code: Mapped[str]
+
+
+class ContractVersion(PrintRecord, Base):
+    __tablename__ = "sales_contract_version"
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint("company_id", "contract_id", "version_no"),
+        reference("contract_id", "sales_contract"),
+        CheckConstraint("version_no>0", name="positive"),
+    )
+    contract_id: Mapped[UUID]
+    template_code: Mapped[str]
+    template_version: Mapped[int]
+    snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    reason: Mapped[str]
+
+
+class ContractLine(PrintRecord, Totals, Base):
+    __tablename__ = "sales_contract_line"
+    __table_args__ = (
+        reference("contract_version_id", "sales_contract_version"),
+        reference("sku_id", "product_sku"),
+        UniqueConstraint("company_id", "contract_version_id", "line_no"),
+        UniqueConstraint("company_id", "contract_version_id", "quotation_line_id"),
+        CheckConstraint("quantity>0 AND unit_price>=0 AND tax_rate BETWEEN 0 AND 1", name="valid"),
+        balance(),
+    )
+    contract_version_id: Mapped[UUID]
+    quotation_line_id: Mapped[UUID] = mapped_column(ForeignKey("quotation_line.id"))
+    sku_id: Mapped[UUID]
+    line_no: Mapped[int]
+    quantity: Mapped[Decimal] = mapped_column(QUANTITY)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    unit_price_incl_tax: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    tax_rate: Mapped[Decimal] = mapped_column(TAX_RATE)
+    adjustment: Mapped[Decimal] = mapped_column(AMOUNT)
+    facts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class PartySnapshot(PrintRecord, Base):
+    __tablename__ = "contract_party_snapshot"
+    __table_args__ = (
+        reference("contract_version_id", "sales_contract_version"),
+        UniqueConstraint("company_id", "contract_version_id", "party_role"),
+        CheckConstraint("party_role in ('buyer','seller')", name="role"),
+    )
+    contract_version_id: Mapped[UUID]
+    party_role: Mapped[str]
+    bank_snapshot_id: Mapped[UUID | None] = mapped_column(ForeignKey("bank_account_snapshot.id"))
+    facts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ContractRelation(PrintRecord, Base):
+    __tablename__ = "contract_relation"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["company_id", "source_contract_id"],
+            ["sales_contract.company_id", "sales_contract.id"],
+            name="fk_contract_relation_source",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["company_id", "target_contract_id"],
+            ["sales_contract.company_id", "sales_contract.id"],
+            name="fk_contract_relation_target",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("company_id", "target_contract_id"),
+        CheckConstraint(
+            "source_contract_id<>target_contract_id AND length(trim(reason))>0", name="edge"
+        ),
+        CheckConstraint(
+            """relation_type in
+        ('supplement','replace','terminate','renew','resign','change')""",
+            name="type",
+        ),
+    )
+    source_contract_id: Mapped[UUID]
+    target_contract_id: Mapped[UUID]
+    relation_type: Mapped[str]
+    reason: Mapped[str]
