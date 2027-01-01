@@ -1535,3 +1535,139 @@ def test_joint_pdf_conversion_boundary(draft, monkeypatch):
         == 409
     )
     assert write(client, maker, "POST", target, data).status_code == 409
+
+
+def test_contract_content_approval_binding(draft, monkeypatch):
+    from types import SimpleNamespace
+
+    from yihe_api.pricing.policy import business_date
+    from yihe_api.quotations import joint
+    from yihe_api.quotations.models import Quotation
+
+    client, maker, _, payload = draft
+    payload["valid_until"] = str(business_date())
+    qid = write(client, maker, "POST", URL, payload).json()["resource_id"]
+    path = URL + "/" + qid
+    source = client.get(path, headers=maker).json()
+    with session_factory().begin() as db:
+        q = db.get_one(Quotation, UUID(qid))
+        author = db.get_one(User, q.created_by)
+        for code in (
+            "contract.view",
+            "contract.generate",
+            "contract.edit_business_fields",
+            "contract.template_manage",
+            "contract.template_legal",
+            "contract.translation_review",
+        ):
+            grant(db, author, code, "company")
+        reviewer, _, legal = create_user(db, q.company_id, verified=True)
+        for code in (
+            "contract.template_legal",
+            "contract.translation_review",
+            "contract.view",
+            "quotation.create",
+            "customer.view",
+        ):
+            grant(db, reviewer, code, "company")
+        publisher, _, pub = create_user(db, q.company_id, verified=True)
+        grant(db, publisher, "contract.template_publish", "company")
+        stranger, _, foreign = create_user(db, create_company(db), verified=True)
+        grant(db, stranger, "contract.template_legal", "company")
+    proof = SimpleNamespace(id=uuid4())
+    monkeypatch.setattr(joint, "current", lambda *_: proof)
+    body = dict(
+        version_no=1,
+        quotation_version_id=source["version_id"],
+        template_code="SALES.CONTRACT.CUSTOMER.A4",
+        language="bilingual",
+        confirm_party_details=True,
+    )
+    c = (
+        "/api/v1/sales-contracts/"
+        + write(client, maker, "POST", path + "/contract-drafts", body).json()["resource_id"]
+    )
+    base = "/api/v1/contract-templates"
+    fields = "{contract_no} {date} {buyer} {seller} {items} {currency} {total} {payment} {delivery}"
+    content = dict(
+        code="LAB",
+        language="bilingual",
+        priority="zh",
+        synthetic=False,
+        clauses=[
+            dict(key="HEADER", zh="合同 " + fields, en="Agreement " + fields),
+            dict(key="PRIORITY", zh="{priority}", en="{priority}"),
+        ],
+    )
+
+    def post(user, url, body, status=200, key=None):
+        response = write(client, user, "POST", url, body, key)
+        assert response.status_code == status, response.text
+        return response.json()
+
+    def issue(sample):
+        data = dict(
+            version_no=0,
+            content={**content, "synthetic": sample, "code": "DEMO" if sample else "LAB"},
+        )
+        post(pub, base, data, 403)
+        tid = post(maker, base, data, 201)["resource_id"]
+        rec = next(
+            x for x in client.get(base + "?mode=manage", headers=maker).json() if x["id"] == tid
+        )
+        url = base + "/" + tid + "/actions"
+
+        def step(who, n, action, status=200):
+            post(
+                who,
+                url,
+                dict(version_no=n, sha256=rec["sha256"], action=action, reason="test evidence"),
+                status,
+            )
+
+        step(maker, 1, "submit")
+        step(maker, 2, "review", 409)
+        step(foreign, 2, "review", 404)
+        step(legal, 2, "review")
+        step(pub, 3, "activate", 409 if sample else 200)
+        return tid, step
+
+    issue(True)
+    tid, step = issue(False)
+    choice = dict(version_no=1, template_id=tid)
+
+    def preview():
+        return client.post(c + "/template-preview", headers=maker, json=choice).json()
+
+    first = preview()
+    assert "en.buyer" in first["missing"] and not first["differences"]
+    post(
+        maker,
+        c + "/translations",
+        dict(version_no=1, fields=dict(buyer_en="Sample Buyer"), evidence="sample"),
+    )
+    item = client.get(c + "/translations", headers=maker).json()[0]
+    verify = dict(version_no=1, translation_id=item["id"], sha256=item["sha256"])
+    post(maker, c + "/translations/review", verify, 409)
+    post(legal, c + "/translations/review", verify)
+    bind = c + "/bind-template"
+    data = dict(**choice, preview_hash=first["preview_hash"], reason="test")
+    post(maker, bind, data, 409)
+    latest = preview()
+    assert latest["localized"]["en"]["buyer"] == "Sample Buyer"
+    data["preview_hash"] = latest["preview_hash"]
+    key = str(uuid4())
+    post(maker, bind, data, key=key)
+    post(maker, bind, data, key=key)
+    post(maker, bind, data, 409)
+    step(pub, 4, "disable")
+    assert (
+        client.post(
+            c + "/template-preview", headers=maker, json={**choice, "version_no": 2}
+        ).status_code
+        == 409
+    )
+    saved = client.get(c, headers=maker).json()
+    assert saved["version_no"] == 2 and saved["snapshot"]["binding"] == latest
+    assert saved["snapshot"]["template_status"] == "DRAFT_ONLY"
+    assert client.get(c + "?version_no=1", headers=maker).json()["template_version"] == 0

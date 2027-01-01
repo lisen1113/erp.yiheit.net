@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
 from yihe_api.bank_accounts.models import BankAccountSnapshot, CompanyBankAccount
+from yihe_api.bank_accounts.snapshots import render_bank_account_snapshot
 from yihe_api.db.models import Company
 from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Success
@@ -27,11 +28,14 @@ from yihe_api.rbac.policy import scope_filters
 from yihe_api.rbac.router import Current, current_principal
 
 from . import conversion, joint
+from .approval_log import digest
 from .catalog import CATALOG
 from .margin import check, revision
 from .models import (
+    ContentTemplate,
     Contract,
     ContractLine,
+    ContractTranslation,
     ContractVersion,
     DocumentRelation,
     Line,
@@ -40,6 +44,8 @@ from .models import (
     Revision,
 )
 from .router import amounts_dict, authorized
+from .template_binding import project
+from .template_engine import Bind, Choice, Strict, Translation
 
 router = APIRouter(tags=["sales-contracts"])
 CODE = "SALES.CONTRACT.CUSTOMER.A4"
@@ -221,7 +227,7 @@ def parts(db: Session, v: ContractVersion) -> list[PartySnapshot]:
 
 
 def save(
-    db: Session, p: Current, request: Request, id: UUID, data: DraftContract | EditContract
+    db: Session, p: Current, request: Request, id: UUID, data: DraftContract | EditContract | Bind
 ) -> Response:
     perm = GEN if isinstance(data, DraftContract) else EDIT
     p.require(perm)
@@ -294,7 +300,7 @@ def save(
             )
             tx.add(c)
             reason = data.additional_reason or "INITIAL_DRAFT"
-            info = {
+            info: dict[str, Any] = {
                 k: v.header.get(k)
                 for k in ("payment_terms", "delivery_terms", "payment_days", "language", "project")
             }
@@ -312,7 +318,14 @@ def save(
             parties = {x.party_role: dict(x.facts) for x in parts(tx, old)}
             if info["approval_id"] != str(approved.id):
                 raise Refused(qid, "APPROVAL_CHANGED")
-            change(tx, q, data, info, parties["buyer"])
+            info.pop("binding", None)
+            if isinstance(data, Bind):
+                bound = preview_data(tx, c, old, data.template_id)
+                if bound["differences"] or bound["preview_hash"] != data.preview_hash:
+                    raise Refused(qid, "STALE_OR_INCONSISTENT_PREVIEW")
+                info["binding"] = bound
+            else:
+                change(tx, q, data, info, parties["buyer"])
             c.version_no += 1
             c.updated_by = actor.user_id
             reason = data.reason
@@ -353,13 +366,28 @@ def save(
         for item in ("tax_no", "address", "contact"):
             if not parties["buyer"].get(item):
                 missing.append("buyer." + item)
+        if isinstance(data, Bind):
+            missing = [
+                m
+                for m in missing
+                if m
+                not in {
+                    "approved_template",
+                    "language_precedence",
+                    "customer_name_en",
+                    "customer_address_en",
+                    "contact_en",
+                    "company_name_en",
+                    "approved_translation",
+                }
+            ] + info["binding"]["missing"]
         info["missing"] = missing
         ver = ContractVersion(
             **common,
             contract_id=c.id,
             version_no=c.version_no,
             template_code=CODE,
-            template_version=0,
+            template_version=info.get("binding", {}).get("edition", 0),
             snapshot_json=info,
             reason=reason,
         )
@@ -397,7 +425,11 @@ def save(
             request=request,
             company_id=company,
             category=Category.BUSINESS,
-            action="contract.created" if isinstance(data, DraftContract) else "contract.revised",
+            action="contract.created"
+            if isinstance(data, DraftContract)
+            else "contract.bound"
+            if isinstance(data, Bind)
+            else "contract.revised",
             entity_type="sales_contract_version",
             entity_id=ver.id,
             reason=reason,
@@ -410,9 +442,11 @@ def save(
     return execute(
         db,
         request,
-        "create" if create else "revise",
+        "create" if create else "bind" if isinstance(data, Bind) else "revise",
         "sales_contract",
-        "/api/v1/quotations/{id}/contract-drafts" if create else ROOT + "/{id}/versions",
+        "/api/v1/quotations/{id}/contract-drafts"
+        if create
+        else ROOT + ("/{id}/bind-template" if isinstance(data, Bind) else "/{id}/versions"),
         data.model_dump(mode="json"),
         work,
         id,
@@ -549,3 +583,209 @@ def contract_detail(
             )
         ],
     )
+
+
+def preview_data(db: Session, c: Contract, v: ContractVersion, tid: UUID) -> dict[str, Any]:
+    t = db.scalar(
+        select(ContentTemplate).where(
+            ContentTemplate.id == tid,
+            ContentTemplate.company_id == c.company_id,
+            ContentTemplate.language == c.language,
+            ContentTemplate.contract_type == c.contract_type,
+            ContentTemplate.state == "active",
+        )
+    )
+    if not t:
+        raise Refused(c.quotation_id, "TEMPLATE_UNAVAILABLE")
+    result = project(db, c, v, t)
+    src = db.get_one(Revision, c.quotation_version_id)
+    for k in ("amount_incl_tax", "amount_excl_tax", "tax_amount", "currency_code"):
+        if getattr(src, k) != getattr(c, k):
+            result["differences"].append(k)
+    if (
+        next(p.bank_snapshot_id for p in parts(db, v) if p.party_role == "seller")
+        != src.bank_snapshot_id
+    ):
+        result["differences"].append("bank_snapshot_id")
+    original = list(
+        db.scalars(
+            select(Line)
+            .where(Line.quotation_version_id == src.id, Line.company_id == c.company_id)
+            .order_by(Line.line_no)
+        )
+    )
+    if len(original) != len(result["lines"]):
+        result["differences"].append("lines.length")
+    for line, row in zip(original, result["lines"], strict=False):
+        for k in COPY:
+            if str(getattr(line, k)) != row[k]:
+                result["differences"].append(f"lines[{line.line_no}].{k}")
+        for k in ("sku_no", "mpn", "unit"):
+            if line.facts.get(k) != row[k]:
+                result["differences"].append(f"lines[{line.line_no}].{k}")
+        if str(line.description_snapshot_id) != row["description_snapshot_id"]:
+            result["differences"].append(f"lines[{line.line_no}].description")
+    return result
+
+
+@router.post("/sales-contracts/{id}/template-preview")
+def template_preview(
+    id: UUID, data: Choice, db: DB, principal: Current, response: Response
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
+    c = get_contract(db, principal, id)
+    check(db, principal, c.quotation_id, EDIT)
+    if c.status != "draft" or c.version_no != data.version_no:
+        raise ApiError(ErrorCode.CONFLICT)
+    try:
+        return preview_data(db, c, version(db, c, c.version_no), data.template_id)
+    except Refused as e:
+        raise ApiError(ErrorCode.CONFLICT) from e
+
+
+@router.post("/sales-contracts/{id}/bind-template")
+def bind_template(
+    id: UUID, data: Bind, db: DB, principal: Current, request: Request, key: Idempotency
+) -> Response:
+    return save(db, principal, request, id, data)
+
+
+class Verify(Strict):
+    version_no: int = Field(ge=1, strict=True)
+    translation_id: UUID
+    sha256: str = Field(pattern="^[a-f0-9]{64}$")
+
+
+@router.get("/sales-contracts/{id}/translations")
+def translations(id: UUID, db: DB, principal: Current, response: Response) -> list[dict[str, Any]]:
+    response.headers["Cache-Control"] = "private, no-store"
+    c = get_contract(db, principal, id)
+    v = version(db, c, c.version_no)
+    return [
+        dict(
+            id=x.id,
+            fields=x.fields,
+            evidence=x.evidence,
+            sha256=x.sha256,
+            reviewer=x.reviewer,
+            created_by=x.created_by,
+        )
+        for x in db.scalars(
+            select(ContractTranslation).where(
+                ContractTranslation.contract_version_id == v.id,
+                ContractTranslation.company_id == c.company_id,
+            )
+        )
+    ]
+
+
+def supplement(
+    db: Session, p: Current, request: Request, id: UUID, data: Translation | Verify
+) -> Response:
+    perm = EDIT if isinstance(data, Translation) else "contract.translation_review"
+    rates.lock_company(db, p.user.company_id)
+    p = current_principal(request, db)
+    c = get_contract(db, p, id)
+    check(db, p, c.quotation_id, perm)
+
+    def work(tx: Session, actor: Actor) -> Success:
+        if c.status != "draft" or c.version_no != data.version_no:
+            raise Refused(c.quotation_id, "STALE_CONTRACT")
+        v = version(tx, c, c.version_no)
+        scope = (
+            ContractTranslation.company_id == c.company_id,
+            ContractTranslation.contract_version_id == v.id,
+        )
+        if tx.scalar(
+            select(ContractTranslation.id).where(*scope, ContractTranslation.reviewer.is_not(None))
+        ):
+            raise Refused(c.quotation_id, "ALREADY_VERIFIED")
+        if isinstance(data, Translation):
+            x = ContractTranslation(
+                company_id=c.company_id,
+                contract_version_id=v.id,
+                fields=data.fields,
+                evidence=data.evidence,
+                created_by=actor.user_id,
+                updated_by=actor.user_id,
+                sha256=digest([v.id, data.fields, data.evidence]),
+            )
+            tx.add(x)
+        else:
+            target = tx.scalar(
+                select(ContractTranslation).where(
+                    *scope, ContractTranslation.id == data.translation_id
+                )
+            )
+            if not target or target.created_by == actor.user_id or target.sha256 != data.sha256:
+                raise Refused(c.quotation_id, "INVALID_REVIEW")
+            x = target
+            x.reviewer = actor.user_id
+            x.updated_by = actor.user_id
+            x.version_no += 1
+        tx.flush()
+        audit_change(
+            tx,
+            actor=actor,
+            request=request,
+            company_id=c.company_id,
+            category=Category.BUSINESS,
+            action="contract.translation_verified" if x.reviewer else "contract.translation_added",
+            entity_type="contract_translation",
+            entity_id=x.id,
+            reason=x.sha256,
+        )
+        return Success("contract_translation", x.id)
+
+    review = isinstance(data, Verify)
+    return execute(
+        db,
+        request,
+        "verify" if review else "add",
+        "contract_translation",
+        ROOT + "/{id}/translations" + ("/review" if review else ""),
+        data.model_dump(mode="json"),
+        work,
+        id,
+    )
+
+
+@router.post("/sales-contracts/{id}/translations")
+def add_translation(
+    id: UUID, data: Translation, db: DB, principal: Current, request: Request, key: Idempotency
+) -> Response:
+    return supplement(db, principal, request, id, data)
+
+
+@router.post("/sales-contracts/{id}/translations/review")
+def verify_translation(
+    id: UUID, data: Verify, db: DB, principal: Current, request: Request, key: Idempotency
+) -> Response:
+    return supplement(db, principal, request, id, data)
+
+
+@router.post("/sales-contracts/{id}/bank-preview")
+def contract_bank(
+    id: UUID, db: DB, principal: Current, request: Request, response: Response
+) -> dict[str, str]:
+    response.headers["Cache-Control"] = "private, no-store"
+    c = get_contract(db, principal, id)
+    principal.require("contract.bank_full")
+    check(db, principal, c.quotation_id, "contract.bank_full")
+    v = version(db, c, c.version_no)
+    bank = next(x.bank_snapshot_id for x in parts(db, v) if x.party_role == "seller")
+    if not bank:
+        raise ApiError(ErrorCode.NOT_FOUND)
+    account = render_bank_account_snapshot(db, c.company_id, bank)
+    audit_change(
+        db,
+        request=request,
+        company_id=c.company_id,
+        category=Category.BUSINESS,
+        actor=Actor(c.company_id, principal.user.id, principal.user.employee_id),
+        action="contract.bank_preview",
+        entity_type="sales_contract_version",
+        entity_id=v.id,
+    )
+    db.commit()
+    return dict(account_no=account.account_no)

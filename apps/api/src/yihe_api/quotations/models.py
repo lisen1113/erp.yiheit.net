@@ -530,3 +530,67 @@ class ContractRelation(PrintRecord, Base):
     target_contract_id: Mapped[UUID]
     relation_type: Mapped[str]
     reason: Mapped[str]
+
+
+class ContentTemplate(PrintRecord, Base):
+    __tablename__ = "contract_content_template"
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint(
+            "company_id", "contract_type", "code", "language", "edition", name="uq_content_version"
+        ),
+        Index(
+            "uq_content_active",
+            "company_id",
+            "contract_type",
+            "code",
+            "language",
+            unique=True,
+            postgresql_where=text("state='active'"),
+        ),
+        CheckConstraint("language in ('zh','en','bilingual') AND edition>0", name="lang"),
+        CheckConstraint("contract_type in ('main','supplement','termination')", name="kind"),
+        CheckConstraint(
+            """(state in ('draft','pending') AND reviewer IS NULL AND publisher IS NULL)
+        OR (state='approved' AND reviewer IS NOT NULL AND publisher IS NULL)
+        OR (state in ('active','disabled') AND reviewer IS NOT NULL AND publisher IS NOT NULL
+        AND NOT synthetic)""",
+            name="states",
+        ),
+        CheckConstraint(
+            """created_by<>reviewer AND created_by<>publisher
+            AND reviewer<>publisher""",
+            name="separate",
+        ),
+    )
+    code: Mapped[str]
+    contract_type: Mapped[str]
+    language: Mapped[str]
+    edition: Mapped[int]
+    state: Mapped[str]
+    synthetic: Mapped[bool]
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    sha256: Mapped[str]
+    reviewer: Mapped[UUID | None]
+    publisher: Mapped[UUID | None]
+    review_evidence: Mapped[str | None]
+
+
+class ContractTranslation(PrintRecord, Base):
+    __tablename__ = "contract_translation"
+    __table_args__ = (
+        reference("contract_version_id", "sales_contract_version"),
+        CheckConstraint("reviewer<>created_by", name="separate"),
+        Index(
+            "uq_translation_verified",
+            "company_id",
+            "contract_version_id",
+            unique=True,
+            postgresql_where=text("reviewer IS NOT NULL"),
+        ),
+    )
+    contract_version_id: Mapped[UUID]
+    fields: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    evidence: Mapped[str]
+    sha256: Mapped[str]
+    reviewer: Mapped[UUID | None]

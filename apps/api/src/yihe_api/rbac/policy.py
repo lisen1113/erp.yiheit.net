@@ -133,6 +133,7 @@ WAREHOUSE_GRANTS = {
     ),
 }
 HIGH_PERMISSIONS = SOD_ACTIONS | {
+    "contract.bank_full",
     "tax_rate.manage",
     "tax_rate.approve",
     "product.merge.submit",
@@ -208,6 +209,10 @@ PERMISSIONS = (
             "sales_order.submit",
             "sales_order.withdraw",
             "contract.view",
+            "contract.template_manage",
+            "contract.template_legal",
+            "contract.template_publish",
+            "contract.translation_review",
             "contract.generate",
             "contract.edit_business_fields",
             "quotation.convert",
