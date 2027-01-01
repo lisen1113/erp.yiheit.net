@@ -18,6 +18,7 @@ from yihe_api.products.router import execute
 from yihe_api.rbac.router import Current, current_principal
 
 from .approval_log import digest
+from .clause_service import standards
 from .models import ContentTemplate as T
 from .template_engine import Content, Strict, fingerprint
 
@@ -127,6 +128,10 @@ def propose(
 
     def work(tx: Session, actor: Actor) -> Success:
         c = data.content
+        try:
+            standards(tx, actor.company_id, c)
+        except ValueError as exc:
+            raise Denied(actor.company_id, "INVALID_PACK") from exc
         latest = tx.scalar(select(func.max(T.edition)).where(*group(actor.company_id, c))) or 0
         if latest != data.version_no:
             raise Denied(actor.company_id, "STALE_EDITION")
@@ -197,6 +202,10 @@ def decision(
             t.reviewer = user
             t.review_evidence = data.reason
         if data.action == "activate":
+            try:
+                standards(tx, actor.company_id, content)
+            except ValueError as exc:
+                raise Denied(id, "INVALID_PACK") from exc
             if user in (t.created_by, t.reviewer):
                 raise Denied(id, "PUBLISHER_CONFLICT")
             if tx.scalar(

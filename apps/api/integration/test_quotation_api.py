@@ -1537,7 +1537,8 @@ def test_joint_pdf_conversion_boundary(draft, monkeypatch):
     assert write(client, maker, "POST", target, data).status_code == 409
 
 
-def test_contract_content_approval_binding(draft, monkeypatch):
+@pytest.mark.parametrize("governed", [False, True])
+def test_contract_content_approval_binding(draft, monkeypatch, governed):
     from types import SimpleNamespace
 
     from yihe_api.pricing.policy import business_date
@@ -1574,6 +1575,16 @@ def test_contract_content_approval_binding(draft, monkeypatch):
         grant(db, publisher, "contract.template_publish", "company")
         stranger, _, foreign = create_user(db, create_company(db), verified=True)
         grant(db, stranger, "contract.template_legal", "company")
+        if governed:
+            for u, perm in (
+                (author, "manage"),
+                (author, "legal"),
+                (reviewer, "legal"),
+                (publisher, "publish"),
+                (stranger, "legal"),
+            ):
+                grant(db, u, "contract.clause_" + perm, "company")
+            grant(db, author, "contract.edit_clause", "company")
     proof = SimpleNamespace(id=uuid4())
     monkeypatch.setattr(joint, "current", lambda *_: proof)
     body = dict(
@@ -1644,9 +1655,49 @@ def test_contract_content_approval_binding(draft, monkeypatch):
         step(pub, 3, "activate", 409 if sample else 200)
         return tid, step
 
+    if governed:
+        lib = "/api/v1/contract-clauses"
+        wording = dict(
+            title_zh="争议", title_en="Dispute", body_zh="约定管辖", body_en="Agreed jurisdiction"
+        )
+        standard = dict(
+            code="DISPUTE",
+            language="bilingual",
+            category="dispute",
+            risk_level="HIGH",
+            tag="common",
+            editable_mode="CONTROLLED_TEXT",
+            wording=wording,
+            synthetic=False,
+        )
+        request = dict(version_no=0, content=standard)
+        post(pub, lib, request, 403)
+        sid = post(maker, lib, request, 201)["resource_id"]
+        item = client.get(lib + "?mode=manage", headers=maker).json()[0]
+        endpoint = lib + "/" + sid + "/actions"
+
+        def act(who, n, action, status=200):
+            post(
+                who,
+                endpoint,
+                dict(version_no=n, action=action, reason="法务核验合成场景", sha256=item["sha256"]),
+                status,
+            )
+
+        act(maker, 1, "submit")
+        act(maker, 2, "review", 409)
+        act(foreign, 2, "review", 404)
+        act(legal, 2, "review")
+        act(pub, 3, "activate")
+        content["pack"] = [dict(id=sid, sha256=item["sha256"])]
+        changes = {
+            "DISPUTE": dict(reason="合成管辖修改", wording={**wording, "body_zh": "变更约定管辖"})
+        }
     issue(True)
     tid, step = issue(False)
     choice = dict(version_no=1, template_id=tid)
+    if governed:
+        choice["edits"] = changes
 
     def preview():
         return client.post(c + "/template-preview", headers=maker, json=choice).json()
@@ -1675,6 +1726,26 @@ def test_contract_content_approval_binding(draft, monkeypatch):
     key = next(k for k, x in zip(keys, results, strict=True) if x.status_code == 200)
     post(maker, bind, data, key=key)
     post(maker, bind, data, 409)
+    if governed:
+        plan = latest["governance"]
+        assert plan["required"]["LEGAL"] == ["DISPUTE"]
+        assert plan["required"]["TRANSLATION_REVIEW"] == ["DISPUTE"]
+        assert plan["instances"][0]["diff"] == ["body_zh"]
+        assert "T044_PENDING" in plan["blockers"]
+        from sqlalchemy.exc import DBAPIError
+
+        with pytest.raises(DBAPIError), session_factory().begin() as db:
+            db.execute(
+                text("DELETE FROM contract_clause_instance WHERE source_template_id=:id"),
+                {"id": UUID(sid)},
+            )
+        act(pub, 4, "disable")
+        assert (
+            client.post(
+                c + "/template-preview", headers=maker, json={**choice, "version_no": 2}
+            ).status_code
+            == 409
+        )
     step(pub, 4, "disable")
     assert (
         client.post(

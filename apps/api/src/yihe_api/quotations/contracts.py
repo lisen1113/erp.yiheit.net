@@ -27,7 +27,7 @@ from yihe_api.products.router import execute
 from yihe_api.rbac.policy import scope_filters
 from yihe_api.rbac.router import Current, current_principal
 
-from . import conversion, joint
+from . import clause_service, conversion, joint
 from .approval_log import digest
 from .catalog import CATALOG
 from .margin import check, revision
@@ -45,7 +45,7 @@ from .models import (
 )
 from .router import amounts_dict, authorized
 from .template_binding import project
-from .template_engine import Bind, Choice, Strict, Translation
+from .template_engine import Bind, Choice, Edit, Strict, Translation
 
 router = APIRouter(tags=["sales-contracts"])
 CODE = "SALES.CONTRACT.CUSTOMER.A4"
@@ -237,6 +237,8 @@ def save(
     authorized(db, p, qid)
     check(db, p, qid, perm)
     check(db, p, qid, VIEW)
+    if isinstance(data, Bind) and data.edits:
+        check(db, p, qid, "contract.edit_clause")
 
     def work(tx: Session, actor: Actor) -> Success:
         company = actor.company_id
@@ -318,9 +320,13 @@ def save(
             parties = {x.party_role: dict(x.facts) for x in parts(tx, old)}
             if info["approval_id"] != str(approved.id):
                 raise Refused(qid, "APPROVAL_CHANGED")
-            info.pop("binding", None)
+            previous = info.pop("binding", {}).get("governance", {})
+            if any(x["modified"] for x in previous.get("instances", [])):
+                check(tx, p, qid, "contract.edit_clause")
+                if not isinstance(data, Bind) or not data.confirm_previous:
+                    raise Refused(qid, "RECONFIRM_CLAUSES")
             if isinstance(data, Bind):
-                bound = preview_data(tx, c, old, data.template_id)
+                bound = preview_data(tx, c, old, data.template_id, data.edits)
                 if bound["differences"] or bound["preview_hash"] != data.preview_hash:
                     raise Refused(qid, "STALE_OR_INCONSISTENT_PREVIEW")
                 info["binding"] = bound
@@ -381,7 +387,11 @@ def save(
                     "approved_translation",
                 }
             ] + info["binding"]["missing"]
-        info["missing"] = missing
+        if "binding" in info:
+            missing.extend(info["binding"]["governance"]["blockers"])
+        else:
+            missing.append("CLAUSE_BINDING_REQUIRED")
+        info["missing"] = sorted(set(missing))
         ver = ContractVersion(
             **common,
             contract_id=c.id,
@@ -393,6 +403,7 @@ def save(
         )
         tx.add(ver)
         tx.flush()
+        clause_service.freeze(tx, ver, common)
         for role, facts in parties.items():
             tx.add(
                 PartySnapshot(
@@ -589,7 +600,13 @@ def contract_detail(
 
 
 def preview_data(
-    db: Session, c: Contract, v: ContractVersion, tid: UUID, *, sample: bool = False
+    db: Session,
+    c: Contract,
+    v: ContractVersion,
+    tid: UUID,
+    edits: dict[str, Edit],
+    *,
+    sample: bool = False,
 ) -> dict[str, Any]:
     t = db.scalar(
         select(ContentTemplate).where(
@@ -632,6 +649,10 @@ def preview_data(
                 result["differences"].append(f"lines[{line.line_no}].{k}")
         if str(line.description_snapshot_id) != row["description_snapshot_id"]:
             result["differences"].append(f"lines[{line.line_no}].description")
+    try:
+        clause_service.projection(db, c, v, result, edits)
+    except ValueError as exc:
+        raise Refused(c.quotation_id, "INVALID_CLAUSE_CHANGE") from exc
     return result
 
 
@@ -644,8 +665,12 @@ def sample_preview(
     c = get_contract(db, principal, id)
     if c.status != "draft" or c.version_no != data.version_no:
         raise ApiError(ErrorCode.CONFLICT)
+    if data.edits:
+        check(db, principal, c.quotation_id, "contract.edit_clause")
     try:
-        return preview_data(db, c, version(db, c, c.version_no), data.template_id, sample=True)
+        return preview_data(
+            db, c, version(db, c, c.version_no), data.template_id, data.edits, sample=True
+        )
     except Refused as e:
         raise ApiError(ErrorCode.CONFLICT) from e
 
@@ -659,8 +684,10 @@ def template_preview(
     check(db, principal, c.quotation_id, EDIT)
     if c.status != "draft" or c.version_no != data.version_no:
         raise ApiError(ErrorCode.CONFLICT)
+    if data.edits:
+        check(db, principal, c.quotation_id, "contract.edit_clause")
     try:
-        return preview_data(db, c, version(db, c, c.version_no), data.template_id)
+        return preview_data(db, c, version(db, c, c.version_no), data.template_id, data.edits)
     except Refused as e:
         raise ApiError(ErrorCode.CONFLICT) from e
 
