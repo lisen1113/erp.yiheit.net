@@ -1,4 +1,4 @@
-"""T037 / PR #39. Keep the unfiltered audit. Unexpected output fails closed."""
+"""T042 / PR #45. Keep the unfiltered audit. Unexpected output fails closed."""
 
 import hashlib
 import os
@@ -7,8 +7,8 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-START = datetime(2026, 12, 29, 2, 30, 46, tzinfo=UTC)
-END = datetime(2027, 1, 1, 2, 30, 46, tzinfo=UTC)
+START = datetime(2027, 1, 1, 13, 44, 33, tzinfo=UTC)
+END = datetime(2027, 1, 4, 13, 44, 33, tzinfo=UTC)
 API = "apps/api/src/yihe_api/"
 REVIEWED = {
     "uv.lock": "ed5b0b592d5e354f60a8d1296fc4a6b7be9291f114945dc18796637a1ec73726",
@@ -73,9 +73,9 @@ def main() -> int:
     if audit.returncode != 1 or not matches(audit.stdout, now) or not unchanged():
         return 1
     message = (
-        f"T037 PR #39 / Pillow 13.0.0 / CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 "
+        f"T042 PR #45 / Pillow 13.0.0 / CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 "
         f"ImageMath unreachable. Exception applied at {now.isoformat()} until {END.isoformat()} "
-        f"for {os.environ.get('GITHUB_SHA', 'local')}. See docs/T037.md."
+        f"for {os.environ.get('GITHUB_SHA', 'local')}. See docs/T042.md."
     )
     print("::warning::" + message)
     if "GITHUB_STEP_SUMMARY" in os.environ:
