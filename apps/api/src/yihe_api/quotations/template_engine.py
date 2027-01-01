@@ -39,6 +39,7 @@ class Strict(BaseModel):
 
 class Clause(Strict):
     key: str = Field(pattern=r"^[A-Z][A-Z_]{0,39}$")
+    level: int = Field(1, ge=1, le=3, strict=True)
     zh: str = Field("", max_length=3000)
     en: str = Field("", max_length=3000)
 
@@ -58,7 +59,11 @@ class Content(Strict):
         if len({x.key for x in self.clauses}) != len(self.clauses):
             raise ValueError("条款标识重复")
         all_tokens: list[str] = []
+        previous = 0
         for clause in self.clauses:
+            if clause.level > previous + 1:
+                raise ValueError("条款层级跳跃")
+            previous = clause.level
             pair = []
             for lang in ("zh", "en"):
                 value = getattr(clause, lang)
@@ -104,7 +109,7 @@ class Choice(Strict):
 
 class Bind(Choice):
     preview_hash: str = Field(pattern="^[a-f0-9]{64}$")
-    reason: str = Field(min_length=1, max_length=300)
+    reason: str = Field(min_length=1, max_length=100)
 
 
 class Translation(Strict):
@@ -133,6 +138,11 @@ class Translation(Strict):
             for v in fields.values()
         ):
             raise ValueError("补充字段无效")
+        if any(
+            (k.endswith("_en") and re.search(r"[一-鿿]", v)) or re.search(r"(?:\d[ .-]*){12}", v)
+            for k, v in fields.items()
+        ):
+            raise ValueError("禁止中文回填英文或录入完整账号")
         return {k: v.strip() for k, v in fields.items()}
 
 
@@ -143,7 +153,11 @@ def compose(
     missing: list[str],
 ) -> list[dict[str, Any]]:
     sections = []
-    for n, clause in enumerate(content.clauses, 1):
+    counters = [0, 0, 0]
+    for clause in content.clauses:
+        counters[clause.level - 1] += 1
+        counters[clause.level :] = [0] * (3 - clause.level)
+        n = ".".join(str(x) for x in counters[: clause.level])
         block: dict[str, Any] = {"number": n, "key": clause.key}
         for lang in LANGS[content.language]:
             values = {**localized[lang], **shared}

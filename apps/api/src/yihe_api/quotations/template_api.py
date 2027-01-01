@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
-from yihe_api.errors import ErrorCode
+from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import FinalFailure, Success
 from yihe_api.master_data.router import Idempotency
 from yihe_api.products import rates
@@ -175,7 +175,7 @@ def decision(
             select(T).where(T.company_id == actor.company_id, T.id == id).with_for_update()
         )
         if not t:
-            raise FinalFailure(ErrorCode.NOT_FOUND)
+            raise ApiError(ErrorCode.NOT_FOUND)
         content = Content.model_validate(t.content)
         if (
             t.version_no != data.version_no
@@ -185,6 +185,8 @@ def decision(
         ):
             raise Denied(id, "STALE_TEMPLATE")
         user = actor.user_id
+        if t.synthetic:
+            raise Denied(id, "SAMPLE_ONLY")
         if data.action == "submit" and user != t.created_by:
             raise Denied(id, "NOT_AUTHOR")
         if data.action == "review":
@@ -195,8 +197,6 @@ def decision(
         if data.action == "activate":
             if user in (t.created_by, t.reviewer):
                 raise Denied(id, "PUBLISHER_CONFLICT")
-            if t.synthetic:
-                raise Denied(id, "SAMPLE_ONLY")
             if tx.scalar(
                 select(T.id).where(*group(actor.company_id, content), T.state == "active")
             ):

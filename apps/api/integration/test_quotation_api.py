@@ -1625,6 +1625,18 @@ def test_contract_content_approval_binding(draft, monkeypatch):
                 status,
             )
 
+        if sample:
+            step(maker, 1, "submit", 409)
+            candidate = dict(template_id=tid, version_no=1)
+            result = client.post(c + "/sample-preview", headers=maker, json=candidate).json()
+            assert result["status"] == "DRAFT_ONLY"
+            post(
+                maker,
+                c + "/bind-template",
+                dict(**candidate, preview_hash=result["preview_hash"], reason="sample"),
+                409,
+            )
+            return tid, step
         step(maker, 1, "submit")
         step(maker, 2, "review", 409)
         step(foreign, 2, "review", 404)
@@ -1656,8 +1668,11 @@ def test_contract_content_approval_binding(draft, monkeypatch):
     latest = preview()
     assert latest["localized"]["en"]["buyer"] == "Sample Buyer"
     data["preview_hash"] = latest["preview_hash"]
-    key = str(uuid4())
-    post(maker, bind, data, key=key)
+    keys = [str(uuid4()), str(uuid4())]
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda k: write(client, maker, "POST", bind, data, k), keys))
+    assert sorted(x.status_code for x in results) == [200, 409], [x.text for x in results]
+    key = next(k for k, x in zip(keys, results, strict=True) if x.status_code == 200)
     post(maker, bind, data, key=key)
     post(maker, bind, data, 409)
     step(pub, 4, "disable")

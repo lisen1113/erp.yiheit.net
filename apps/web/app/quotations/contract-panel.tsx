@@ -1,4 +1,5 @@
 "use client";
+import {TemplateLibrary,Binding,Frozen,type Preview} from "./template-panel";
 import {Alert, Button, Card, Input, Select, Space, Table} from "antd";
 import {useRef, useState} from "react";
 import type {components} from "@yihe/contracts";
@@ -8,7 +9,7 @@ type Draft=components["schemas"]["DraftContract"];
 type Edit=components["schemas"]["EditContract"];
 type Summary={id:string;contract_no:string;language:string;version_no:number;quotation_version_id:string;amount_incl_tax:string};
 type Detail=Summary & {selected_version:number;source_stale:boolean;reason:string;created_at:string;
- snapshot:{missing:string[];payment_terms?:string;delivery_terms?:string;delivery_address?:string;signing_date?:string};
+ snapshot:{binding?:Preview;missing:string[];payment_terms?:string;delivery_terms?:string;delivery_address?:string;signing_date?:string};
  parties:{buyer:{name:string;contact?:{name:string}};seller:{company_name:string}};
  lines:{line_no:string;name:string;quantity:string;unit_price:string;amount_incl_tax:string}[]};
 const root="/api/v1/sales-contracts";
@@ -40,7 +41,8 @@ export function ContractPanel({quote,headers,run,busy,contacts}:{quote:{id:strin
    await read(res.data.resource_id);await list(0);
  }
  return <Card title="销售合同 · 草稿">
- <Alert type="warning" message="仅生成结构化草稿。模板、合同审批及签发尚未接入，禁止对外使用。"/>
+ <TemplateLibrary headers={headers} run={run} busy={busy}/>
+ <Alert type="warning" message="仅生成结构化草稿。合同审批及签发尚未接入，禁止对外使用。"/>
  <p>来源 {quote.quote_no} · 第 {quote.version_no} 版　销售合同 A4（占位）</p>
  <Space wrap>
  <Select value={language} onChange={lang} options={[{label:"中文",value:"zh"},{label:"英文",value:"en"},{label:"中英对照",value:"bilingual"}]}/>
@@ -59,6 +61,8 @@ export function ContractPanel({quote,headers,run,busy,contacts}:{quote:{id:strin
  <Table rowKey="line_no" size="small" dataSource={detail.lines} columns={[{title:"商品",dataIndex:"name"},{title:"数量",dataIndex:"quantity"},{title:"报价单价",dataIndex:"unit_price"},{title:"含税金额",dataIndex:"amount_incl_tax"}]}/>
  <p>含税合计 ￥{detail.amount_incl_tax}</p>
  <Alert type="error" message={"正式合同待补项 "+detail.snapshot.missing.join("、")}/>
+ {detail.snapshot.binding&&<Frozen value={detail.snapshot.binding}/>}
+ {!detail.source_stale&&detail.selected_version===detail.version_no&&<Binding key={detail.id+detail.version_no} headers={headers} run={run} busy={busy} id={detail.id} version={detail.version_no} language={detail.language} reload={()=>read(detail.id)}/>}
  {detail.source_stale||detail.quotation_version_id!==quote.version_id||detail.selected_version!==detail.version_no?<p>来源已变化或正在查看历史版本，仅供追溯。</p>:<Space wrap>
  <Input placeholder="新交付地址" value={address} onChange={e=>setAddress(e.target.value)}/>
  <Input type="date" aria-label="签订日期" value={date} onChange={e=>setDate(e.target.value)}/>

@@ -433,6 +433,9 @@ def save(
             entity_type="sales_contract_version",
             entity_id=ver.id,
             reason=reason,
+            after={"preview_hash": info["binding"]["preview_hash"]}
+            if isinstance(data, Bind)
+            else None,
         )
         return Success(
             "sales_contract", c.id, status_code=201 if isinstance(data, DraftContract) else 200
@@ -585,14 +588,18 @@ def contract_detail(
     )
 
 
-def preview_data(db: Session, c: Contract, v: ContractVersion, tid: UUID) -> dict[str, Any]:
+def preview_data(
+    db: Session, c: Contract, v: ContractVersion, tid: UUID, *, sample: bool = False
+) -> dict[str, Any]:
     t = db.scalar(
         select(ContentTemplate).where(
             ContentTemplate.id == tid,
             ContentTemplate.company_id == c.company_id,
             ContentTemplate.language == c.language,
             ContentTemplate.contract_type == c.contract_type,
-            ContentTemplate.state == "active",
+            (ContentTemplate.synthetic & (ContentTemplate.state == "draft"))
+            if sample
+            else ContentTemplate.state == "active",
         )
     )
     if not t:
@@ -626,6 +633,21 @@ def preview_data(db: Session, c: Contract, v: ContractVersion, tid: UUID) -> dic
         if str(line.description_snapshot_id) != row["description_snapshot_id"]:
             result["differences"].append(f"lines[{line.line_no}].description")
     return result
+
+
+@router.post("/sales-contracts/{id}/sample-preview")
+def sample_preview(
+    id: UUID, data: Choice, db: DB, principal: Current, response: Response
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
+    principal.require("contract.template_manage", company=True)
+    c = get_contract(db, principal, id)
+    if c.status != "draft" or c.version_no != data.version_no:
+        raise ApiError(ErrorCode.CONFLICT)
+    try:
+        return preview_data(db, c, version(db, c, c.version_no), data.template_id, sample=True)
+    except Refused as e:
+        raise ApiError(ErrorCode.CONFLICT) from e
 
 
 @router.post("/sales-contracts/{id}/template-preview")
