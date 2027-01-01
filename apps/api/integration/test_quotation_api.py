@@ -1621,7 +1621,7 @@ def test_contract_content_approval_binding(draft, monkeypatch):
             post(
                 who,
                 url,
-                dict(version_no=n, sha256=rec["sha256"], action=action, reason="test evidence"),
+                dict(version_no=n, sha256=rec["sha256"], action=action, reason="法务核对 测试凭据"),
                 status,
             )
 
@@ -1663,7 +1663,7 @@ def test_contract_content_approval_binding(draft, monkeypatch):
     post(maker, c + "/translations/review", verify, 409)
     post(legal, c + "/translations/review", verify)
     bind = c + "/bind-template"
-    data = dict(**choice, preview_hash=first["preview_hash"], reason="test")
+    data = dict(**choice, preview_hash=first["preview_hash"], reason="确认绑定 测试")
     post(maker, bind, data, 409)
     latest = preview()
     assert latest["localized"]["en"]["buyer"] == "Sample Buyer"

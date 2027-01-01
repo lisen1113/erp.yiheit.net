@@ -17,6 +17,7 @@ from yihe_api.products import rates
 from yihe_api.products.router import execute
 from yihe_api.rbac.router import Current, current_principal
 
+from .approval_log import digest
 from .models import ContentTemplate as T
 from .template_engine import Content, Strict, fingerprint
 
@@ -70,7 +71,8 @@ def record(tx: Session, request: Request, actor: Actor, t: T, action: str, reaso
         action="contract.template_" + action,
         entity_type="contract_content_template",
         entity_id=t.id,
-        reason=reason,
+        reason=digest(reason),
+        after={"preview_hash": t.sha256},
     )
 
 

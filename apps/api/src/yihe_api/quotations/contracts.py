@@ -432,7 +432,7 @@ def save(
             else "contract.revised",
             entity_type="sales_contract_version",
             entity_id=ver.id,
-            reason=reason,
+            reason="TEMPLATE_BOUND" if isinstance(data, Bind) else reason,
             after={"preview_hash": info["binding"]["preview_hash"]}
             if isinstance(data, Bind)
             else None,
