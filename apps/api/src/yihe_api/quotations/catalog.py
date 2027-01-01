@@ -169,7 +169,11 @@ def register(domain: str, audience: str, doc: str, name: str, paper: str) -> Ent
         else "标签机待确认"
         if paper == "LABEL"
         else "办公打印机",
-        languages=["zh", "en"] if live else ["zh"],
+        languages=["zh", "en", "bilingual"]
+        if doc == "SALES.CONTRACT"
+        else ["zh", "en"]
+        if live
+        else ["zh"],
         state="LIVE" if live else "SAMPLE" if sample else "REGISTERED",
         resource=sample,
         required=([] if paper == "LABEL" else ["单号", "版本", "状态"]) + fields.split(),
