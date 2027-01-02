@@ -594,3 +594,68 @@ class ContractTranslation(PrintRecord, Base):
     evidence: Mapped[str]
     sha256: Mapped[str]
     reviewer: Mapped[UUID | None]
+
+
+class ClauseTemplate(PrintRecord, Base):
+    __tablename__ = "contract_clause_template"
+    __table_args__ = (
+        UniqueConstraint("company_id", "id"),
+        UniqueConstraint(
+            "company_id", "contract_type", "code", "language", "edition", name="uq_clause_version"
+        ),
+        Index(
+            "uq_clause_active",
+            "company_id",
+            "contract_type",
+            "code",
+            "language",
+            unique=True,
+            postgresql_where=text("state='active'"),
+        ),
+        CheckConstraint("language in ('zh','en','bilingual') AND edition>0", name="lang"),
+        CheckConstraint("contract_type in ('main','supplement','termination')", name="kind"),
+        CheckConstraint(
+            """(state in ('draft','pending') AND reviewer IS NULL AND publisher IS NULL)
+        OR (state='approved' AND reviewer IS NOT NULL AND publisher IS NULL)
+        OR (state in ('active','disabled') AND reviewer IS NOT NULL AND publisher IS NOT NULL
+        AND NOT synthetic)""",
+            name="states",
+        ),
+        CheckConstraint(
+            """created_by<>reviewer AND created_by<>publisher
+            AND reviewer<>publisher""",
+            name="separate",
+        ),
+    )
+    code: Mapped[str]
+    contract_type: Mapped[str]
+    language: Mapped[str]
+    edition: Mapped[int]
+    state: Mapped[str]
+    synthetic: Mapped[bool]
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    sha256: Mapped[str]
+    reviewer: Mapped[UUID | None]
+    publisher: Mapped[UUID | None]
+    review_evidence: Mapped[str | None]
+
+
+class ClauseInstance(PrintRecord, Base):
+    __tablename__ = "contract_clause_instance"
+    __table_args__ = (
+        reference("contract_version_id", "sales_contract_version"),
+        reference("source_template_id", "contract_clause_template"),
+        UniqueConstraint("company_id", "contract_version_id", "clause_code"),
+        CheckConstraint(
+            "sequence_no>0 AND (NOT is_modified OR length(trim(modification_reason))>0 "
+            "AND modification_reason IS NOT NULL)",
+            name="evidence",
+        ),
+    )
+    contract_version_id: Mapped[UUID]
+    source_template_id: Mapped[UUID]
+    clause_code: Mapped[str]
+    sequence_no: Mapped[int]
+    is_modified: Mapped[bool]
+    modification_reason: Mapped[str | None]
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)

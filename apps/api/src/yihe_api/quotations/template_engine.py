@@ -44,7 +44,45 @@ class Clause(Strict):
     en: str = Field("", max_length=3000)
 
 
+class Wording(Strict):
+    title_zh: str = Field("", max_length=120)
+    title_en: str = Field("", max_length=120)
+    body_zh: str = Field("", max_length=3000)
+    body_en: str = Field("", max_length=3000)
+
+    def validate_language(self, language: str) -> None:
+        for key, value in self.model_dump().items():
+            if bool(value) != (key[-2:] in LANGS[language]):
+                raise ValueError("缺译或语言不符 " + key)
+            if DANGER.search(value) or re.search(r"[{}%￥]|\d", value):
+                raise ValueError("正文只允许纯文本，结构化值沿用合同字段")
+            if key.endswith("_en") and re.search("[一-鿿]", value):
+                raise ValueError("禁止中文代填英文")
+
+
+class Pin(Strict):
+    id: UUID
+    sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    level: int = Field(1, ge=1, le=3)
+    optional: bool = False
+    default_selected: bool = True
+    exclusive_group: str | None = Field(None, pattern="^[A-Z_]{1,32}$")
+
+
+class Edit(Strict):
+    reason: str = Field(min_length=1, max_length=300)
+    wording: Wording | None = None
+    parameter: str | None = Field(None, max_length=30)
+    selected: bool | None = None
+    position: int | None = Field(None, ge=1, le=100)
+    level: int | None = Field(None, ge=1, le=3)
+
+
 class Content(Strict):
+    category_tags: dict[str, Literal["hardware", "subscription", "service"]] = Field(
+        default_factory=dict, max_length=500
+    )
+    pack: list[Pin] = Field(default_factory=list, max_length=100)
     code: str = Field(pattern=r"^[A-Z][A-Z0-9_]{1,39}$")
     contract_type: Literal["main", "supplement", "termination"] = "main"
     language: Literal["zh", "en", "bilingual"]
@@ -103,11 +141,13 @@ class Content(Strict):
 
 
 class Choice(Strict):
+    edits: dict[str, Edit] = Field(default_factory=dict, max_length=100)
     version_no: int = Field(ge=1, strict=True)
     template_id: UUID
 
 
 class Bind(Choice):
+    confirmed_codes: list[str] = Field(default_factory=list, max_length=100)
     preview_hash: str = Field(pattern="^[a-f0-9]{64}$")
     reason: str = Field(min_length=1, max_length=100)
 
@@ -186,4 +226,8 @@ def compose(
 
 
 def fingerprint(content: Content) -> str:
-    return digest(content.model_dump(mode="json"))
+    fields = content.model_dump(mode="json")
+    for k in ("category_tags", "pack"):
+        if not fields[k]:
+            fields.pop(k)
+    return digest(fields)

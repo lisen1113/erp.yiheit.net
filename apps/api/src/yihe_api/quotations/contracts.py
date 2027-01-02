@@ -27,7 +27,7 @@ from yihe_api.products.router import execute
 from yihe_api.rbac.policy import scope_filters
 from yihe_api.rbac.router import Current, current_principal
 
-from . import conversion, joint
+from . import clause_service, conversion, joint
 from .approval_log import digest
 from .catalog import CATALOG
 from .margin import check, revision
@@ -45,7 +45,7 @@ from .models import (
 )
 from .router import amounts_dict, authorized
 from .template_binding import project
-from .template_engine import Bind, Choice, Strict, Translation
+from .template_engine import Bind, Choice, Edit, Strict, Translation
 
 router = APIRouter(tags=["sales-contracts"])
 CODE = "SALES.CONTRACT.CUSTOMER.A4"
@@ -237,6 +237,8 @@ def save(
     authorized(db, p, qid)
     check(db, p, qid, perm)
     check(db, p, qid, VIEW)
+    if isinstance(data, Bind) and data.edits:
+        check(db, p, qid, "contract.edit_clause")
 
     def work(tx: Session, actor: Actor) -> Success:
         company = actor.company_id
@@ -318,12 +320,19 @@ def save(
             parties = {x.party_role: dict(x.facts) for x in parts(tx, old)}
             if info["approval_id"] != str(approved.id):
                 raise Refused(qid, "APPROVAL_CHANGED")
-            info.pop("binding", None)
+            info.pop("confirmed_clause_codes", None)
+            previous = info.pop("binding", {}).get("governance", {})
+            if any(x["modified"] for x in previous.get("instances", [])):
+                check(tx, p, qid, "contract.edit_clause")
+                expected = {x["code"] for x in previous["instances"] if x["modified"]}
+                if not isinstance(data, Bind) or set(data.confirmed_codes) != expected:
+                    raise Refused(qid, "RECONFIRM_CLAUSES")
             if isinstance(data, Bind):
-                bound = preview_data(tx, c, old, data.template_id)
+                bound = preview_data(tx, c, old, data.template_id, data.edits)
                 if bound["differences"] or bound["preview_hash"] != data.preview_hash:
                     raise Refused(qid, "STALE_OR_INCONSISTENT_PREVIEW")
                 info["binding"] = bound
+                info["confirmed_clause_codes"] = sorted(set(data.confirmed_codes))
             else:
                 change(tx, q, data, info, parties["buyer"])
             c.version_no += 1
@@ -381,7 +390,11 @@ def save(
                     "approved_translation",
                 }
             ] + info["binding"]["missing"]
-        info["missing"] = missing
+        if "binding" in info:
+            missing.extend(info["binding"]["governance"]["blockers"])
+        else:
+            missing.append("CLAUSE_BINDING_REQUIRED")
+        info["missing"] = sorted(set(missing))
         ver = ContractVersion(
             **common,
             contract_id=c.id,
@@ -393,6 +406,20 @@ def save(
         )
         tx.add(ver)
         tx.flush()
+        clause_service.freeze(tx, ver, common)
+        if isinstance(data, Bind) and info["binding"]["governance"]["instances"]:
+            audit_change(
+                tx,
+                actor=actor,
+                request=request,
+                company_id=company,
+                category=Category.BUSINESS,
+                action="contract.clause_assessed",
+                entity_type="sales_contract_version",
+                entity_id=ver.id,
+                reason="DRAFT_ONLY",
+                after={"preview_hash": info["binding"]["governance"]["sha256"]},
+            )
         for role, facts in parties.items():
             tx.add(
                 PartySnapshot(
@@ -589,7 +616,13 @@ def contract_detail(
 
 
 def preview_data(
-    db: Session, c: Contract, v: ContractVersion, tid: UUID, *, sample: bool = False
+    db: Session,
+    c: Contract,
+    v: ContractVersion,
+    tid: UUID,
+    edits: dict[str, Edit],
+    *,
+    sample: bool = False,
 ) -> dict[str, Any]:
     t = db.scalar(
         select(ContentTemplate).where(
@@ -632,6 +665,15 @@ def preview_data(
                 result["differences"].append(f"lines[{line.line_no}].{k}")
         if str(line.description_snapshot_id) != row["description_snapshot_id"]:
             result["differences"].append(f"lines[{line.line_no}].description")
+    try:
+        clause_service.projection(db, c, v, result, edits)
+    except ValueError as exc:
+        reason = (
+            "STANDARD_UNAVAILABLE"
+            if str(exc) == "STANDARD_UNAVAILABLE"
+            else "INVALID_CLAUSE_CHANGE"
+        )
+        raise Refused(c.quotation_id, reason) from exc
     return result
 
 
@@ -644,8 +686,12 @@ def sample_preview(
     c = get_contract(db, principal, id)
     if c.status != "draft" or c.version_no != data.version_no:
         raise ApiError(ErrorCode.CONFLICT)
+    if data.edits:
+        check(db, principal, c.quotation_id, "contract.edit_clause")
     try:
-        return preview_data(db, c, version(db, c, c.version_no), data.template_id, sample=True)
+        return preview_data(
+            db, c, version(db, c, c.version_no), data.template_id, data.edits, sample=True
+        )
     except Refused as e:
         raise ApiError(ErrorCode.CONFLICT) from e
 
@@ -659,8 +705,10 @@ def template_preview(
     check(db, principal, c.quotation_id, EDIT)
     if c.status != "draft" or c.version_no != data.version_no:
         raise ApiError(ErrorCode.CONFLICT)
+    if data.edits:
+        check(db, principal, c.quotation_id, "contract.edit_clause")
     try:
-        return preview_data(db, c, version(db, c, c.version_no), data.template_id)
+        return preview_data(db, c, version(db, c, c.version_no), data.template_id, data.edits)
     except Refused as e:
         raise ApiError(ErrorCode.CONFLICT) from e
 
@@ -811,3 +859,46 @@ def contract_bank(
     )
     db.commit()
     return dict(account_no=account.account_no)
+
+
+@router.get("/sales-contracts/{id}/clause-requirements")
+def clause_requirements(id: UUID, db: DB, principal: Current, response: Response) -> dict[str, Any]:
+    """Read the saved routes and recheck their basis, without approving or advancing."""
+    response.headers["Cache-Control"] = "private, no-store"
+    c = get_contract(db, principal, id)
+    v = version(db, c, c.version_no)
+    binding = v.snapshot_json.get("binding", {})
+    plan = binding.get("governance")
+    blocks = set(v.snapshot_json["missing"])
+    blocks.add("T044_PENDING")
+    if not plan or c.version_no <= 1:
+        blocks.add("CLAUSE_BINDING_REQUIRED")
+    else:
+        source = db.get_one(Revision, c.quotation_version_id)
+        approval = joint.current(db, source)
+        if (
+            not approval
+            or str(approval.id) != v.snapshot_json["approval_id"]
+            or converted(db, authorized(db, principal, c.quotation_id))
+        ):
+            blocks.add("APPROVAL_NOT_CURRENT")
+        try:
+            old = version(db, c, c.version_no - 1)
+            fresh = preview_data(
+                db,
+                c,
+                old,
+                UUID(binding["id"]),
+                {code: Edit.model_validate(edit) for code, edit in plan["edits"].items()},
+            )
+            if fresh["preview_hash"] != binding["preview_hash"]:
+                blocks.add("STALE_CLAUSE_BASIS")
+        except Refused as exc:
+            blocks.add(exc.reason)
+    return dict(
+        version_no=c.version_no,
+        status="DRAFT_ONLY",
+        required=plan["required"] if plan else {},
+        blockers=sorted(blocks),
+        sha256=plan["sha256"] if plan else None,
+    )
