@@ -42,6 +42,8 @@ CREATE TABLE contract_approval (
         company (id) ON DELETE RESTRICT
 )
 """)
+    for column in ("company_id", "created_at"):
+        op.create_index("ix_contract_approval_" + column, "contract_approval", [column])
     op.execute("""
     CREATE FUNCTION enforce_contract_decision() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN

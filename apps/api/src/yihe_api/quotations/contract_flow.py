@@ -226,7 +226,7 @@ def decide(
             "NOT_SUBMITTER",
         )
         return "withdrawn", evidence
-    guard(not report["blockers"], "BLOCKED:" + ",".join(report["blockers"])[:120])
+    guard(not report["blockers"], ("BLOCKED:" + ",".join(report["blockers"]))[:100])
     routes = set(report["routes"])
     escalated = (
         d.escalate if d.action == "submit" else bool(last and last.evidence.get("escalated"))

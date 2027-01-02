@@ -8,4 +8,4 @@ contract.submit 用于提交及本人撤回。contract.review.business、contrac
 
 0038_contract_approval 追加决定，记录风险摘要、清单哈希、操作人和时间、例外与风险确认、Trace ID。冻结标志取自该版本 approved 事件，不改历史合同正文。触发器拒绝改删及破坏性降级。业务锁顺序为公司、报价、合同。自动放行由 AUTO 标注，操作人表示发起者。
 
-本地 pytest -q apps/api/tests 通过 256 项，Ruff、mypy 通过。CI 的 test_contract_content_approval_binding 覆盖真实未知阻断及合成风险报告下的并发、幂等、独立审计与记录保护。test_postgres_migrations 校验 PostgreSQL 16 升降级及模型一致性。
+本地 pytest -q apps/api/tests 通过 257 项，Ruff、mypy 通过。CI 的 test_contract_content_approval_binding 覆盖真实未知阻断及合成风险报告下的并发、幂等、独立审计与记录保护。test_postgres_migrations 校验 PostgreSQL 16 升降级及模型一致性。

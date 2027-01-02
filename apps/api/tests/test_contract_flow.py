@@ -126,3 +126,12 @@ def test_explicit_escalation(flow):
     send(escalate=True)
     assert send("approve", "FINANCE", other) == "pending"
     assert send("approve", "MANAGEMENT", other) == "approved"
+
+
+def test_rejection_fits_audit_limit(flow):
+    send, report, _, _ = flow
+    report["blockers"] = ["UNKNOWN_RISK"] * 14
+    with pytest.raises(Refused) as exc:
+        send()
+    assert exc.value.reason.startswith("BLOCKED:UNKNOWN_RISK")
+    assert len(exc.value.reason) <= 100
