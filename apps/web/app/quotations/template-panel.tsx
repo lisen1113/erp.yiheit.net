@@ -92,6 +92,7 @@ export function Binding({headers,run,busy,id,version,language,reload}:Context&{i
 
  async function refresh(){show(undefined);list((await apiRequest<Supplement[]>(`${path}/translations`,{headers:headers()})).data)}
  return <Card size="small" title="草稿条款绑定">
+ <Approval key={id+":"+version} {...{headers,run,busy,id,version}}/>
  <Button onClick={()=>void run(async()=>currentState((await apiRequest<{blockers:string[]}>(`${path}/clause-requirements`,{headers:headers()})).data.blockers))}>复核当前版本审批依据</Button>
  {current.length>0&&<Alert type="warning" message={current.join("、")}/>}
  <details><summary>本版译文补充及独立核验</summary>
@@ -108,5 +109,53 @@ export function Binding({headers,run,busy,id,version,language,reload}:Context&{i
  <ClauseEditor options={options} changes={edits} update={x=>{setEdits(x);show(undefined)}}/>
  {options.length>0&&!preview&&<p>修改后请重新预览。</p>}
  {preview&&<><Frozen value={preview}/>{prior.map(x=><Checkbox key={x.code} checked={confirmed.includes(x.code)} onChange={e=>confirm(e.target.checked?[...confirmed,x.code]:confirmed.filter(k=>k!==x.code))}>确认 {x.code} 以本次预览为准</Checkbox>)}<Button disabled={!reviewed||!!sample||busy||!!preview.differences.length||!reason.trim()} onClick={()=>void run(async()=>{await send(`${path}/bind-template`,{...data,reason,confirmed_codes:confirmed,preview_hash:preview.preview_hash});await reload()})}>确认绑定并追加草稿版本</Button></>}
+ </Card>
+}
+type FlowReport={
+ version_no:number;sequence:number;basis?:string;status:string;risk?:string;routes?:string[];
+ blockers:string[];required?:Record<string,string[]>;risks?:{code:string;effective_risk:string;diff:string[];reason?:string}[];
+ history:{route:string;actor:string;at:string;comment:string;status:string;evidence:{completed:string[];action:string}}[];
+};
+const roles:Record<string,string>={BUSINESS:"商务",BUSINESS_OWNER:"业务负责人",FINANCE:"财务",LEGAL:"法律审查",TRANSLATION_REVIEW:"翻译复核",MANAGEMENT:"总经理",SUBMIT:"申请",AUTO:"规则自动放行"};
+function Approval({headers,run,busy,id,version}:Context&{id:string;version:number}){
+ const [report,set]=useState<FlowReport>();
+ const [comment,note]=useState("");
+ const [ack,confirm]=useState(false);
+ const [exception,override]=useState(false);
+ const send=useWrite(headers);
+ const path=`/api/v1/sales-contracts/${id}/approvals` as const;
+ async function refresh(){
+   set(undefined);note("");confirm(false);override(false);
+   set((await apiRequest<FlowReport>(`${path}?version_no=${version}`,{headers:headers()})).data);
+ }
+ const pending=report?.status==="pending";
+ const done=report?.history.at(-1)?.evidence.completed??[];
+ const routes=new Set(report?.routes??[]);
+ if(report?.risk==="MEDIUM")routes.add("MANAGEMENT");
+ function button(action:string,route:string,label:string){
+   const gm=route==="MANAGEMENT"&&action==="approve";
+   return <Button disabled={busy||!comment.trim()||!!(gm&&!ack&&(exception||report?.risk==="HIGH"))}
+    onClick={()=>void run(async()=>{
+     if(!report?.basis)return;
+     await send(path,{action,route,version_no:version,sequence:report.sequence,basis:report.basis,comment,exception:gm&&exception,acknowledge:gm&&ack});
+     await refresh();
+    })}>{label}</Button>;
+ }
+ return <Card title="合同审批" extra={<Button disabled={busy} onClick={()=>void run(refresh)}>核对版本及风险</Button>}>
+ {report&&<>
+ <p>版本 {report.version_no} · {report.status} · 风险 {report.risk??"未核实"}</p>
+ {report.blockers.length>0&&<Alert type="warning" message={report.blockers.join("、")}/>}
+ {report.risks?.map(r=><p key={r.code}>{r.code} · {r.effective_risk} · {r.diff.join("、")} {r.reason}</p>)}
+ {Object.entries(report.required??{}).map(([role,items])=><p key={role}>{roles[role]} · {items.join("、")}</p>)}
+ {report.history.map((h,i)=><p key={i}>{h.at} · {roles[h.route]} · {h.evidence.action} · {h.actor} · {h.comment}</p>)}
+ {report.basis&&!["approved","rejected"].includes(report.status)&&<>
+ <Input.TextArea value={comment} placeholder="填写申请、审批、例外或撤回原因" maxLength={1000} onChange={e=>note(e.target.value)}/>
+ {pending&&button("withdraw","SUBMIT","撤回申请")}
+ {!report.blockers.length&&(pending?<Space direction="vertical">
+ {routes.has("MANAGEMENT")&&<><Checkbox checked={ack} onChange={e=>confirm(e.target.checked)}>已知悉全部风险</Checkbox><Checkbox checked={exception} onChange={e=>override(e.target.checked)}>总经理例外（含代提交终审）</Checkbox></>}
+ {[...routes].filter(r=>!done.includes(r)).map(r=><Space key={r}>{roles[r]}{button("approve",r,"通过")}{button("reject",r,"驳回")}</Space>)}
+ </Space>:button("submit","SUBMIT","提交审批"))}
+ </>}
+ </>}
  </Card>
 }

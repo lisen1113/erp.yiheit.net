@@ -251,6 +251,15 @@ def save(
                 raise Refused(qid, "STALE_QUOTATION")
         else:
             existing = get_contract(tx, p, id)
+            from .models import ContractApproval
+
+            if tx.scalar(
+                select(ContractApproval.id).where(
+                    ContractApproval.contract_id == existing.id,
+                    ContractApproval.status == "approved",
+                )
+            ):
+                raise Refused(qid, "APPROVED_VERSION_FROZEN")
             if (
                 existing.status != "draft"
                 or existing.version_no != data.version_no
