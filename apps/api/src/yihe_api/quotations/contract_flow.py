@@ -226,7 +226,10 @@ def decide(
             "NOT_SUBMITTER",
         )
         return "withdrawn", evidence
-    guard(not report["blockers"], ("BLOCKED:" + ",".join(report["blockers"]))[:100])
+    if report["blockers"]:
+        # Only controlled reason codes and a digest enter the audit reason field.
+        code = "UNKNOWN_RISK" if any("UNKNOWN" in x for x in report["blockers"]) else "INCOMPLETE"
+        raise contracts.Refused(c.quotation_id, f"BLOCKED:{code}:{digest(report['blockers'])}")
     routes = set(report["routes"])
     escalated = (
         d.escalate if d.action == "submit" else bool(last and last.evidence.get("escalated"))

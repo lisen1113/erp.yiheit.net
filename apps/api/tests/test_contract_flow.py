@@ -134,4 +134,6 @@ def test_rejection_fits_audit_limit(flow):
     with pytest.raises(Refused) as exc:
         send()
     assert exc.value.reason.startswith("BLOCKED:UNKNOWN_RISK")
-    assert len(exc.value.reason) <= 100
+    from yihe_api.audit.service import CONTROLLED
+
+    assert len(exc.value.reason) <= 100 and CONTROLLED.fullmatch(exc.value.reason)
