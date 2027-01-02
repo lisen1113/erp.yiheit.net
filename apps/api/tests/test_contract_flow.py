@@ -101,3 +101,28 @@ def test_medium_escalation(flow):
     with pytest.raises(Refused):
         send("approve", "MANAGEMENT", other)
     assert send("approve", "MANAGEMENT", other, exception=True, acknowledge=True) == "approved"
+
+
+def test_standard_policy(monkeypatch):
+    from test_clause_rules import plan, standard
+    from yihe_api.quotations.contract_flow import assessed_risk, automatic_policy
+
+    report = plan([standard()])
+    assert report["risk"] is None and assessed_risk(report) == "LOW"
+    assert assessed_risk(plan([standard(risk="HIGH")])) is None
+    assert assessed_risk({}) is None
+    company = uuid4()
+    report["basis"] = {"template": "a" * 64}
+    monkeypatch.setenv("ERP_CONTRACT_AUTO_LOW", str(company) + ":" + "a" * 64)
+    assert automatic_policy(company, report)
+    assert not automatic_policy(uuid4(), report)
+    report["basis"]["template"] = "b" * 64
+    assert not automatic_policy(company, report)
+
+
+def test_explicit_escalation(flow):
+    send, r, _, other = flow
+    r.update(risk="MEDIUM", required={"FINANCE": ["account"]}, routes=["FINANCE"])
+    send(escalate=True)
+    assert send("approve", "FINANCE", other) == "pending"
+    assert send("approve", "MANAGEMENT", other) == "approved"

@@ -61620,6 +61620,11 @@
             "title": "Acknowledge",
             "default": false
           },
+          "escalate": {
+            "type": "boolean",
+            "title": "Escalate",
+            "default": false
+          },
           "exception": {
             "type": "boolean",
             "title": "Exception",

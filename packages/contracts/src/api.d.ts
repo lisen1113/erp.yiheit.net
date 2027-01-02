@@ -7249,6 +7249,11 @@ export interface components {
              */
             acknowledge: boolean;
             /**
+             * Escalate
+             * @default false
+             */
+            escalate: boolean;
+            /**
              * Exception
              * @default false
              */

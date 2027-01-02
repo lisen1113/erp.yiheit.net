@@ -1,5 +1,6 @@
 """T044. Each decision appends evidence. Approval never issues a contract."""
 
+import os
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from yihe_api.audit.service import Actor, Category, audit_change
 from yihe_api.auth.router import DB
+from yihe_api.errors import ApiError, ErrorCode
 from yihe_api.idempotency.service import Success
 from yihe_api.master_data.router import Idempotency
 from yihe_api.products import rates
@@ -55,15 +57,36 @@ class Decision(Strict):
     ]
     comment: str = Field(min_length=1, max_length=1000)
     acknowledge: bool = Field(default=False, strict=True)
+    escalate: bool = Field(default=False, strict=True)
     exception: bool = Field(default=False, strict=True)
 
 
-def automatic_policy(company: UUID) -> bool:
-    # No company has opted in yet. Never inferred from contract input.
-    return False
+def automatic_policy(company: UUID, plan: dict[str, Any]) -> bool:
+    # Explicit company + approved template digest. A new edition must opt in again.
+    template = plan.get("basis", {}).get("template", "")
+    allowed = os.environ.get("ERP_CONTRACT_AUTO_LOW", "").split(",")
+    return bool(
+        isinstance(template, str) and len(template) == 64 and f"{company}:{template}" in allowed
+    )
 
 
-def requirements(risk: str, required: set[str], automatic: bool) -> set[str]:
+def assessed_risk(plan: dict[str, Any]) -> str | None:
+    # T043 grades deviations only. Verify the unchanged standard explicitly.
+    risk = plan.get("risk")
+    if risk is not None:
+        return str(risk)
+    rows = plan.get("instances", [])
+    if (
+        plan.get("rules") == "T043-A1"
+        and rows
+        and any(x["actual"]["selected"] for x in rows)
+        and all(x.get("modified") is False and x.get("effective_risk") == "LOW" for x in rows)
+    ):
+        return "LOW"
+    return None
+
+
+def requirements(risk: str | None, required: set[str], automatic: bool) -> set[str]:
     routes = set(required)
     if risk == "HIGH":
         routes.add(GM)
@@ -80,7 +103,7 @@ def assess(db: Session, p: Current, c: Contract, v: ContractVersion) -> dict[str
         "contract_review",
     }
     facts = plan.get("facts", {})
-    risk = plan.get("risk")
+    risk = assessed_risk(plan)
     if (
         risk not in ("LOW", "MEDIUM", "HIGH")
         or not facts.get("evidence")
@@ -93,7 +116,7 @@ def assess(db: Session, p: Current, c: Contract, v: ContractVersion) -> dict[str
         blocks.add("LOCKED")
     if not set(report["required"]) <= PERMS.keys() - {"SUBMIT"}:
         blocks.add("UNKNOWN_ROUTE")
-    auto = automatic_policy(c.company_id)
+    auto = automatic_policy(c.company_id, plan)
     routes = sorted(requirements(risk, set(report["required"]), auto))
     return dict(
         risk=risk,
@@ -128,6 +151,8 @@ def review(
 ) -> dict[str, Any]:
     response.headers["Cache-Control"] = "private, no-store"
     c = contracts.get_contract(db, principal, id)
+    if version_no is not None and not 1 <= version_no <= c.version_no:
+        raise ApiError(ErrorCode.NOT_FOUND)
     v = contracts.version(db, c, version_no or c.version_no)
     events = history(db, v)
     report = (
@@ -135,6 +160,13 @@ def review(
         if v.version_no == c.version_no
         else dict(blockers=["OLD_VERSION"])
     )
+    if (
+        events
+        and events[-1].status == "pending"
+        and events[-1].evidence.get("escalated")
+        and "routes" in report
+    ):
+        report["routes"] = sorted(set(report["routes"]) | {GM})
     return dict(
         **report,
         version_no=v.version_no,
@@ -184,6 +216,10 @@ def decide(
         self_approved=False,
         completed=[],
     )
+    guard(
+        not d.escalate or (d.action == "submit" and report["risk"] == "MEDIUM"),
+        "INVALID_ESCALATION",
+    )
     if d.action == "withdraw":
         guard(
             pending and last is not None and last.evidence["submitter"] == str(user),
@@ -192,6 +228,12 @@ def decide(
         return "withdrawn", evidence
     guard(not report["blockers"], "BLOCKED:" + ",".join(report["blockers"])[:120])
     routes = set(report["routes"])
+    escalated = (
+        d.escalate if d.action == "submit" else bool(last and last.evidence.get("escalated"))
+    )
+    if escalated:
+        routes.add(GM)
+    evidence["escalated"] = escalated
     if d.action == "submit":
         guard(last is None or last.status == "withdrawn", "NEW_VERSION_REQUIRED")
         evidence.update(submitter=str(user), automatic=not routes)

@@ -121,11 +121,12 @@ function Approval({headers,run,busy,id,version}:Context&{id:string;version:numbe
  const [report,set]=useState<FlowReport>();
  const [comment,note]=useState("");
  const [ack,confirm]=useState(false);
+ const [escalate,escalation]=useState(false);
  const [exception,override]=useState(false);
  const send=useWrite(headers);
  const path=`/api/v1/sales-contracts/${id}/approvals` as const;
  async function refresh(){
-   set(undefined);note("");confirm(false);override(false);
+   set(undefined);escalation(false);note("");confirm(false);override(false);
    set((await apiRequest<FlowReport>(`${path}?version_no=${version}`,{headers:headers()})).data);
  }
  const pending=report?.status==="pending";
@@ -137,7 +138,7 @@ function Approval({headers,run,busy,id,version}:Context&{id:string;version:numbe
    return <Button disabled={busy||!comment.trim()||!!(gm&&!ack&&(exception||report?.risk==="HIGH"))}
     onClick={()=>void run(async()=>{
      if(!report?.basis)return;
-     await send(path,{action,route,version_no:version,sequence:report.sequence,basis:report.basis,comment,exception:gm&&exception,acknowledge:gm&&ack});
+     await send(path,{action,route,escalate:action==="submit"&&escalate,version_no:version,sequence:report.sequence,basis:report.basis,comment,exception:gm&&exception,acknowledge:gm&&ack});
      await refresh();
     })}>{label}</Button>;
  }
@@ -150,6 +151,7 @@ function Approval({headers,run,busy,id,version}:Context&{id:string;version:numbe
  {report.history.map((h,i)=><p key={i}>{h.at} · {roles[h.route]} · {h.evidence.action} · {h.actor} · {h.comment}</p>)}
  {report.basis&&!["approved","rejected"].includes(report.status)&&<>
  <Input.TextArea value={comment} placeholder="填写申请、审批、例外或撤回原因" maxLength={1000} onChange={e=>note(e.target.value)}/>
+ {!pending&&report.risk==="MEDIUM"&&<Checkbox checked={escalate} onChange={e=>escalation(e.target.checked)}>完成必需复核后提交总经理终审</Checkbox>}
  {pending&&button("withdraw","SUBMIT","撤回申请")}
  {!report.blockers.length&&(pending?<Space direction="vertical">
  {routes.has("MANAGEMENT")&&<><Checkbox checked={ack} onChange={e=>confirm(e.target.checked)}>已知悉全部风险</Checkbox><Checkbox checked={exception} onChange={e=>override(e.target.checked)}>总经理例外（含代提交终审）</Checkbox></>}

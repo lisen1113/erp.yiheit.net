@@ -139,6 +139,7 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == sorted(
             [*PRICE_TABLES, "department", "department_grant", "customer_contact"]
         )
@@ -164,11 +165,13 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == PRICE_TABLES
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == MERGE_TABLES
         alembic("upgrade", "head")
         alembic("check")
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
