@@ -73,6 +73,9 @@ class Facts:
     outside_terms: bool | None = None
     above_threshold: bool | None = None
     evidence: str | None = None
+    rental_contract: bool = False
+    quote_mismatch: bool = False
+    priority_changed: bool = False
 
 
 def normalized(value: str) -> str:
@@ -88,14 +91,20 @@ def analyze(
 ) -> dict[str, Any]:
     blocks = set(dependencies)
     routes: dict[str, set[str]] = defaultdict(set)
-    if facts.special is None:
-        blocks.add("SPECIAL_UNKNOWN")
+    if "rental" in (facts.special or ()) and not facts.rental_contract:
+        blocks.add("RENTAL_CONTEXT_REQUIRED")
     tags = tags.union({"common"}, facts.special or ())
+    if not facts.rental_contract:
+        tags.discard("rental")
     if not facts.evidence:
         blocks.add("EVIDENCE_UNKNOWN")
     for field, value in asdict(facts).items():
         if value is None:
             blocks.add(field.upper() + "_UNKNOWN")
+    if facts.priority_changed:
+        routes["LEGAL"].add("LANGUAGE_PRIORITY")
+    if facts.quote_mismatch:
+        blocks.add("RETURN_TO_QUOTATION")
     if facts.finance_change:
         routes["FINANCE"].add("PAYMENT_OR_ACCOUNT")
     if facts.outside_terms:
@@ -116,6 +125,7 @@ def analyze(
     }
     instances: list[dict[str, Any]] = []
     risk = -1
+    group_floor: dict[str, int] = {}
     for index, (pin, s, edition) in enumerate(pairs, 1):
         if s.tag not in tags:
             continue
@@ -167,6 +177,10 @@ def analyze(
         if change and not diff:
             raise ValueError("NO_CHANGE")
         if diff:
+            if pin.exclusive_group:
+                group_floor[pin.exclusive_group] = max(
+                    group_floor.get(pin.exclusive_group, 0), LEVELS.index(s.risk_level)
+                )
             risk = max(risk, LEVELS.index(s.risk_level))
             routes["BUSINESS"].add(s.code)
             if s.category in LEGAL or s.risk_level != "LOW":
@@ -183,6 +197,7 @@ def analyze(
             )
         instances.append(
             dict(
+                group=pin.exclusive_group,
                 code=s.code,
                 id=str(pin.id),
                 sha256=pin.sha256,
@@ -196,17 +211,30 @@ def analyze(
                 reason=change.reason if change else None,
             )
         )
+    for item in instances:
+        rating = LEVELS.index(item["standard"]["risk_level"])
+        item["effective_risk"] = LEVELS[max(rating, group_floor.get(item["group"], 0))]
     if set(edits) - seen:
         raise ValueError("UNKNOWN_CLAUSE")
     for tag in tags - used:
         blocks.add("MISSING:" + tag)
-    instances.sort(key=lambda x: (x["actual"]["position"], x["base"]["position"]))
+    moved = [x for x in instances if "position" in x["diff"]]
+    destinations = [x["actual"]["position"] for x in moved]
+    if len(set(destinations)) != len(moved):
+        raise ValueError("AMBIGUOUS_ORDER")
+    for item in sorted(moved, key=lambda x: x["actual"]["position"]):
+        instances.remove(item)
+        instances.insert(item["actual"]["position"] - 1, item)
+    counters = [0, 0, 0]
     last = 0
     for item in instances:
         if item["actual"]["selected"]:
             level = item["actual"]["level"]
             if level > last + 1:
                 blocks.add("LEVEL:" + item["code"])
+            counters[level - 1] += 1
+            counters[level:] = [0] * (3 - level)
+            item["number"] = ".".join(str(x) for x in counters[:level])
             last = level
     return dict(
         status="DRAFT_ONLY",

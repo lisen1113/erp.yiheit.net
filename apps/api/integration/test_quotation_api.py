@@ -1673,14 +1673,19 @@ def test_contract_content_approval_binding(draft, monkeypatch, governed):
         request = dict(version_no=0, content=standard)
         post(pub, lib, request, 403)
         sid = post(maker, lib, request, 201)["resource_id"]
-        item = client.get(lib + "?mode=manage", headers=maker).json()[0]
+        clause_record = client.get(lib + "?mode=manage", headers=maker).json()[0]
         endpoint = lib + "/" + sid + "/actions"
 
         def act(who, n, action, status=200):
             post(
                 who,
                 endpoint,
-                dict(version_no=n, action=action, reason="法务核验合成场景", sha256=item["sha256"]),
+                dict(
+                    version_no=n,
+                    action=action,
+                    reason="法务核验合成场景",
+                    sha256=clause_record["sha256"],
+                ),
                 status,
             )
 
@@ -1689,7 +1694,7 @@ def test_contract_content_approval_binding(draft, monkeypatch, governed):
         act(foreign, 2, "review", 404)
         act(legal, 2, "review")
         act(pub, 3, "activate")
-        content["pack"] = [dict(id=sid, sha256=item["sha256"])]
+        content["pack"] = [dict(id=sid, sha256=clause_record["sha256"])]
         changes = {
             "DISPUTE": dict(reason="合成管辖修改", wording={**wording, "body_zh": "变更约定管辖"})
         }
@@ -1739,7 +1744,20 @@ def test_contract_content_approval_binding(draft, monkeypatch, governed):
                 text("DELETE FROM contract_clause_instance WHERE source_template_id=:id"),
                 {"id": UUID(sid)},
             )
+        req = c + "/clause-requirements"
+        check = client.get(req, headers=maker).json()
+        assert (
+            check["required"] == plan["required"] and "STALE_CLAUSE_BASIS" not in check["blockers"]
+        )
+        assert client.get(req, headers=foreign).status_code in (403, 404)
+        post(
+            pub,
+            endpoint,
+            dict(version_no=4, action="disable", reason="错误摘要应拒绝", sha256=item["sha256"]),
+            409,
+        )
         act(pub, 4, "disable")
+        assert "STANDARD_UNAVAILABLE" in client.get(req, headers=maker).json()["blockers"]
         assert (
             client.post(
                 c + "/template-preview", headers=maker, json={**choice, "version_no": 2}

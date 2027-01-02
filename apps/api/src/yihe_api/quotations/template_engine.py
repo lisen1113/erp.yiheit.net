@@ -147,7 +147,7 @@ class Choice(Strict):
 
 
 class Bind(Choice):
-    confirm_previous: bool = False
+    confirmed_codes: list[str] = Field(default_factory=list, max_length=100)
     preview_hash: str = Field(pattern="^[a-f0-9]{64}$")
     reason: str = Field(min_length=1, max_length=100)
 

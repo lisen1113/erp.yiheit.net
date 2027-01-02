@@ -1,5 +1,6 @@
 """Compute the plan on the server. An absent policy never becomes consent."""
 
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -76,7 +77,23 @@ def projection(
         else:
             blocks.append("UNMAPPED:" + row["line_no"])
     facts = policy_facts(db, c, v)
+    old_priority = v.snapshot_json.get("binding", {}).get("content", {}).get("priority")
+    if old_priority and old_priority != content.priority:
+        facts = replace(facts, priority_changed=True)
+
     plan = analyze(pairs, tags, facts, edits, blocks)
+    result["options"] = [
+        dict(
+            code=s.code,
+            standard=s.model_dump(mode="json"),
+            optional=pin.optional,
+            default_selected=pin.default_selected,
+            level=pin.level,
+        )
+        for pin, s, _ in pairs
+        if s.tag in plan["tags"]
+    ]
+    plan["edits"] = {k: edit.model_dump(mode="json") for k, edit in edits.items()}
     plan["mapping"] = mapped
     plan["prior_changes"] = [
         dict(code=x["code"], actual=x["actual"], reason=x["reason"])
@@ -86,7 +103,7 @@ def projection(
     plan["basis"] = dict(
         company=str(c.company_id),
         contract=str(c.id),
-        version=v.version_no + 1,
+        version=result["contract_version"],
         template=result["sha256"],
         source=result["preview_hash"],
     )
