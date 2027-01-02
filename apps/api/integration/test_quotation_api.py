@@ -1826,7 +1826,7 @@ def test_contract_content_approval_binding(draft, monkeypatch, governed):
             result = current()
             assert result["sequence"] == 4 and result["status"] == "approved"
             assert result["history"][-1]["evidence"]["self_approved"]
-            with session_factory() as session:
+            with session_factory().begin() as session:
                 assert (
                     len(
                         session.scalars(
