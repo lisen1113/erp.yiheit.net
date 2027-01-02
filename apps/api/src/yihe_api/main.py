@@ -25,6 +25,7 @@ from yihe_api.product_descriptions.router import router as product_descriptions_
 from yihe_api.products.governance import router as products_router
 from yihe_api.products.imports import router as product_import_router
 from yihe_api.quotations.clause_api import router as clause_router
+from yihe_api.quotations.contract_flow import router as flow_router
 from yihe_api.quotations.contracts import router as contract_router
 from yihe_api.quotations.conversion import router as conversion_router
 from yihe_api.quotations.credit import router as credit_router
@@ -93,6 +94,7 @@ app.include_router(product_categories_router, prefix="/api/v1")
 app.include_router(products_router, prefix="/api/v1")
 app.include_router(organization_router, prefix="/api/v1")
 app.include_router(content_router, prefix="/api/v1")
+app.include_router(flow_router, prefix="/api/v1")
 app.include_router(clause_router, prefix="/api/v1")
 app.include_router(contract_router, prefix="/api/v1")
 app.include_router(conversion_router, prefix="/api/v1")

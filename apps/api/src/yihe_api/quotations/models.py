@@ -659,3 +659,30 @@ class ClauseInstance(PrintRecord, Base):
     is_modified: Mapped[bool]
     modification_reason: Mapped[str | None]
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ContractApproval(PrintRecord, Base):
+    __tablename__ = "contract_approval"
+    __table_args__ = (
+        reference("contract_id", "sales_contract"),
+        reference("contract_version_id", "sales_contract_version"),
+        UniqueConstraint(
+            "company_id", "contract_version_id", "version_no", name="uq_contract_decision"
+        ),
+        CheckConstraint(
+            "status in ('pending','approved','rejected','withdrawn')"
+            " AND version_no>0 AND length(trim(comment))>0",
+            name="approval_status",
+        ),
+    )
+    contract_id: Mapped[UUID]
+    contract_version_id: Mapped[UUID]
+    approval_type: Mapped[str]
+    approver_id: Mapped[UUID]
+    status: Mapped[str]
+    comment: Mapped[str]
+    acted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    risk_level: Mapped[str]
+    requirement_hash: Mapped[str]
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    trace_id: Mapped[str]

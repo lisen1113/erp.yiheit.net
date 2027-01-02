@@ -1585,6 +1585,9 @@ def test_contract_content_approval_binding(draft, monkeypatch, governed):
             ):
                 grant(db, u, "contract.clause_" + perm, "company")
             grant(db, author, "contract.edit_clause", "company")
+            grant(db, author, "contract.submit", "company")
+            grant(db, reviewer, "contract.submit", "company")
+            grant(db, reviewer, "contract.approve", "company")
     proof = SimpleNamespace(id=uuid4())
     monkeypatch.setattr(joint, "current", lambda *_: proof)
     body = dict(
@@ -1750,6 +1753,99 @@ def test_contract_content_approval_binding(draft, monkeypatch, governed):
             check["required"] == plan["required"] and "STALE_CLAUSE_BASIS" not in check["blockers"]
         )
         assert client.get(req, headers=foreign).status_code in (403, 404)
+        from yihe_api.quotations import contract_flow as flow
+
+        endpoint = c + "/approvals"
+
+        def current():
+            return client.get(endpoint, headers=maker).json()
+
+        before = current()
+        assert any("UNKNOWN" in item for item in before["blockers"])
+        command = dict(
+            action="submit",
+            route="SUBMIT",
+            version_no=2,
+            sequence=0,
+            basis=before["basis"],
+            comment="合成申请",
+        )
+        post(maker, endpoint, command, 409)
+        assert current()["sequence"] == 0
+        assert client.get(endpoint, headers=foreign).status_code in (403, 404)
+        # Only the test supplies a verified risk report. No input on the API can do this.
+        with monkeypatch.context() as lab:
+            simulated = dict(
+                before,
+                blockers=[],
+                routes=["MANAGEMENT"],
+                required={"MANAGEMENT": ["LAB"]},
+                risk="HIGH",
+            )
+            lab.setattr(
+                flow,
+                "assess",
+                lambda *_: {
+                    k: simulated[k]
+                    for k in (
+                        "basis",
+                        "risk",
+                        "required",
+                        "routes",
+                        "risks",
+                        "blockers",
+                        "plan_hash",
+                    )
+                },
+            )
+            post(legal, endpoint, command)
+            post(legal, endpoint, dict(command, action="withdraw", sequence=1))
+            post(legal, endpoint, dict(command, sequence=2))
+            final = dict(
+                command,
+                sequence=3,
+                action="approve",
+                route="MANAGEMENT",
+                acknowledge=True,
+                exception=True,
+            )
+            post(maker, endpoint, final, 403)
+            post(legal, endpoint, dict(final, acknowledge=False), 409)
+            pairs = [str(uuid4()), str(uuid4())]
+            with ThreadPoolExecutor(2) as pool:
+                replies = list(
+                    pool.map(lambda k: write(client, legal, "POST", endpoint, final, k), pairs)
+                )
+            assert sorted(r.status_code for r in replies) == [200, 409], [r.text for r in replies]
+            post(
+                legal,
+                endpoint,
+                final,
+                key=pairs[next(i for i, r in enumerate(replies) if r.status_code == 200)],
+            )
+            result = current()
+            assert result["sequence"] == 4 and result["status"] == "approved"
+            assert result["history"][-1]["evidence"]["self_approved"]
+            with session_factory().begin() as session:
+                assert (
+                    len(
+                        session.scalars(
+                            select(AuditLog).where(
+                                AuditLog.action == "contract.gm_self_approved",
+                                AuditLog.trace_id == result["history"][-1]["trace"],
+                            )
+                        ).all()
+                    )
+                    == 1
+                )
+            for sql in (
+                "DELETE FROM contract_approval",
+                "UPDATE contract_approval SET comment='changed'",
+            ):
+                with pytest.raises(DBAPIError), session_factory().begin() as session:
+                    session.execute(
+                        text(sql + " WHERE contract_id=:id"), {"id": UUID(c.split("/")[-1])}
+                    )
         post(
             pub,
             endpoint,

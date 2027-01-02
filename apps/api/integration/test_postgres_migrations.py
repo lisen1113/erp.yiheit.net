@@ -120,10 +120,12 @@ def migrated_engine():
                 "contract_translation",
                 "contract_clause_template",
                 "contract_clause_instance",
+                "contract_approval",
                 "print_template",
                 "document_render",
             ]
         )
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -163,11 +165,13 @@ def migrated_engine():
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
+        alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == PRICE_TABLES
         alembic("downgrade", "-1")
         assert sorted(inspect(engine).get_table_names()) == MERGE_TABLES
         alembic("upgrade", "head")
         alembic("check")
+        alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
         alembic("downgrade", "-1")
@@ -328,6 +332,7 @@ def migrated_engine():
                 "contract_translation",
                 "contract_clause_template",
                 "contract_clause_instance",
+                "contract_approval",
                 "print_template",
                 "document_render",
             ]
@@ -349,7 +354,7 @@ def migrated_engine():
 def test_upgrade_downgrade_and_reupgrade(migrated_engine) -> None:
     with migrated_engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0037_contract_clauses"
+            "0038_contract_approval"
         )
 
 
